@@ -1,1 +1,0 @@
-import{n as e}from"./app-DP1XxS2O.js";var t=e(`arrow-right`,[[`path`,{d:`M5 12h14`,key:`1ays0h`}],[`path`,{d:`m12 5 7 7-7 7`,key:`xquz4c`}]]);export{t};

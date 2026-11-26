@@ -235,7 +235,7 @@ export default function Login() {
               </Button>
             </form>
 
-            {/* Modo Prueba / Demo comentado temporalmente
+            {/* Modo Prueba / Demo */}
             <div className="relative my-5 text-center">
               <div className="absolute inset-0 flex items-center">
                 <div className="w-full border-t border-gray-200 dark:border-gray-800" />
@@ -250,11 +250,11 @@ export default function Login() {
             <button
               type="button"
               onClick={() => setShowDemoModal(true)}
-              className="w-full h-11 bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white font-bold text-sm rounded-xl transition-all duration-200 cursor-pointer flex items-center justify-center shadow-sm"
+              className="w-full h-11 bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white font-bold text-sm rounded-xl transition-all duration-200 cursor-pointer flex items-center justify-center gap-2 shadow-sm"
             >
+              <Sparkles className="w-4 h-4 text-[#14B8A6]" />
               Modo Demo
             </button>
-            */}
           </div>
 
           <p className="text-center text-xs text-[#9CA3AF] mt-8">
@@ -283,8 +283,7 @@ export default function Login() {
       </div>
 
       {/* ────────────────────────────────────────────────────────────────────────── */}
-      {/* MODAL: ACCESO A MODO PRUEBA / DEMO INTERACTIVA (Comentado temporalmente) */}
-      {/*
+      {/* MODAL: ACCESO A MODO PRUEBA / DEMO INTERACTIVA                             */}
       <Dialog open={showDemoModal} onOpenChange={setShowDemoModal}>
         <DialogContent className="max-w-md rounded-3xl bg-white text-[#111827] border border-gray-100 shadow-2xl p-6 sm:p-7">
           <DialogHeader className="text-left space-y-2">
@@ -364,7 +363,7 @@ export default function Login() {
             <div className="bg-gray-50 rounded-2xl p-3.5 space-y-2 border border-gray-100">
               <div className="flex items-center gap-2 text-xs text-gray-600">
                 <CheckCircle2 className="w-4 h-4 text-teal-600 shrink-0" />
-                <span>Acceso completo a todos los módulos (Agenda, Odontograma, Finanzas).</span>
+                <span>Acceso completo a todos los módulos (Agenda, Consultas, Cirugías, Farmacia y Finanzas).</span>
               </div>
               <div className="flex items-center gap-2 text-xs text-gray-600">
                 <CheckCircle2 className="w-4 h-4 text-teal-600 shrink-0" />
@@ -400,7 +399,6 @@ export default function Login() {
           </form>
         </DialogContent>
       </Dialog>
-      */}
     </div>
   );
 }
