@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { router } from '@inertiajs/react';
-import { Plus, Search, Building2, Eye } from 'lucide-react';
+import { Plus, Search, Building2, Eye, Sliders } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { Label } from '../../components/ui/label';
@@ -8,6 +8,7 @@ import {
     Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
 } from '../../components/ui/dialog';
 import SuperAdminLayout from '../../../components/SuperAdminLayout';
+import ClinicModulesDialog, { type ModuleDefinition } from '../../components/superadmin/ClinicModulesDialog';
 
 interface Tenant {
     id: string;
@@ -17,6 +18,8 @@ interface Tenant {
     status: string;
     plan_name: string | null;
     plan_id: string | null;
+    ai_enabled?: boolean;
+    enabled_modules?: string[];
 }
 
 interface Plan {
@@ -28,13 +31,15 @@ interface Plan {
 interface Props {
     tenants: Tenant[];
     plans: Plan[];
+    all_modules?: Record<string, ModuleDefinition>;
 }
 
 Clinics.layout = (page: React.ReactNode) => <SuperAdminLayout>{page}</SuperAdminLayout>;
 
-export default function Clinics({ tenants, plans }: Props) {
+export default function Clinics({ tenants, plans, all_modules }: Props) {
     const [search, setSearch] = useState('');
     const [showCreate, setShowCreate] = useState(false);
+    const [modulesModalTenant, setModulesModalTenant] = useState<Tenant | null>(null);
     const [form, setForm] = useState<Record<string, string>>({});
     const [isSaving, setIsSaving] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -72,12 +77,12 @@ export default function Clinics({ tenants, plans }: Props) {
                         Clínicas Registradas
                     </h1>
                     <p className="text-xs sm:text-sm text-[#6B7280] dark:text-[#94A3B8] mt-1">
-                        Gestiona las clínicas dentales activas y en periodo de prueba en la plataforma
+                        Gestiona las clínicas médicas activas y en periodo de prueba en la plataforma
                     </p>
                 </div>
                 <Button
                     onClick={() => setShowCreate(true)}
-                    className="bg-[#14B8A6] hover:bg-[#0F766E] text-white rounded-xl gap-2 text-xs sm:text-sm shadow-sm cursor-pointer self-start sm:self-auto"
+                    className="bg-[#0284C7] hover:bg-[#075985] text-white rounded-xl gap-2 text-xs sm:text-sm shadow-sm cursor-pointer self-start sm:self-auto"
                 >
                     <Plus className="w-4 h-4" /> Nueva clínica
                 </Button>
@@ -130,8 +135,17 @@ export default function Clinics({ tenants, plans }: Props) {
                                         <td className="px-5 sm:px-6 py-4 text-right whitespace-nowrap">
                                             <div className="flex items-center justify-end gap-3">
                                                 <button
+                                                    type="button"
+                                                    onClick={() => setModulesModalTenant(t)}
+                                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-sky-50 text-[#0284C7] hover:bg-sky-100 border border-sky-200 dark:bg-sky-950/40 dark:text-[#38BDF8] dark:border-sky-800/40 transition-colors cursor-pointer"
+                                                    title="Activar o desactivar módulos de esta clínica"
+                                                >
+                                                    <Sliders className="w-3.5 h-3.5" />
+                                                    <span>Módulos ({t.enabled_modules?.length ?? 'Todos'})</span>
+                                                </button>
+                                                <button
                                                     onClick={() => router.visit(`/superadmin/clinics/${t.id}`)}
-                                                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#14B8A6] hover:text-[#0F766E] dark:hover:text-[#2DD4BF] hover:underline cursor-pointer"
+                                                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#0284C7] hover:text-[#075985] dark:text-[#38BDF8] hover:underline cursor-pointer"
                                                 >
                                                     <Eye className="w-3.5 h-3.5" /> Ver
                                                 </button>
@@ -230,7 +244,7 @@ export default function Clinics({ tenants, plans }: Props) {
                         <Button variant="outline" onClick={() => setShowCreate(false)} className="rounded-xl">Cancelar</Button>
                         <Button
                             disabled={isSaving}
-                            className="bg-[#14B8A6] hover:bg-[#0F766E] text-white rounded-xl"
+                            className="bg-[#0284C7] hover:bg-[#075985] text-white rounded-xl"
                             onClick={handleCreate}
                         >
                             {isSaving ? 'Guardando...' : 'Crear clínica'}
@@ -238,6 +252,14 @@ export default function Clinics({ tenants, plans }: Props) {
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
+
+            {/* Modal de Control de Módulos */}
+            <ClinicModulesDialog
+                isOpen={!!modulesModalTenant}
+                onClose={() => setModulesModalTenant(null)}
+                tenant={modulesModalTenant}
+                allModules={all_modules}
+            />
         </div>
     );
 }

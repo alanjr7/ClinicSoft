@@ -32,13 +32,18 @@ class TenantController extends Controller
     public function index()
     {
         $tenants = Tenant::with('plan')->orderByDesc('created_at')->get()
-            ->each(fn ($t) => $t->plan_name = $t->plan?->name);
+            ->each(function ($t) {
+                $t->plan_name = $t->plan?->name;
+                $t->ai_enabled = (bool) ($t->ai_enabled ?? true);
+                $t->enabled_modules = $t->getActiveModules();
+            });
 
-        $plans = SubscriptionPlan::orderBy('name')->get(['id', 'name']);
+        $plans = SubscriptionPlan::orderBy('name')->get(['id', 'name', 'price_monthly']);
 
         return Inertia::render('superadmin/Clinics', [
-            'tenants' => $tenants,
-            'plans'   => $plans,
+            'tenants'     => $tenants,
+            'plans'       => $plans,
+            'all_modules' => Tenant::ALL_MODULES,
         ]);
     }
 
@@ -46,6 +51,8 @@ class TenantController extends Controller
     {
         $tenant = Tenant::with('plan')->findOrFail($id);
         $tenant->plan_name = $tenant->plan?->name;
+        $tenant->ai_enabled = (bool) ($tenant->ai_enabled ?? true);
+        $tenant->enabled_modules = $tenant->getActiveModules();
 
         $users = $tenant->users()->get()->map(function ($u) {
             $plainPassword = null;
@@ -70,8 +77,9 @@ class TenantController extends Controller
         });
 
         return Inertia::render('superadmin/ClinicDetail', [
-            'tenant' => $tenant,
-            'users'  => $users,
+            'tenant'      => $tenant,
+            'users'       => $users,
+            'all_modules' => Tenant::ALL_MODULES,
         ]);
     }
 
@@ -130,6 +138,35 @@ class TenantController extends Controller
         $tenant->save();
 
         return back()->with('success', 'Estado actualizado.');
+    }
+
+    public function toggleAiStatus(Request $request, $id)
+    {
+        $tenant = Tenant::findOrFail($id);
+        $tenant->ai_enabled = !$tenant->ai_enabled;
+        $tenant->save();
+
+        $stateText = $tenant->ai_enabled ? 'activada' : 'desactivada';
+        return back()->with('success', "Inteligencia Artificial {$stateText} para {$tenant->name}.");
+    }
+
+    public function updateModules(Request $request, $id)
+    {
+        $tenant = Tenant::findOrFail($id);
+
+        $validated = $request->validate([
+            'modules'   => 'present|array',
+            'modules.*' => 'string|in:' . implode(',', array_keys(Tenant::ALL_MODULES)),
+        ]);
+
+        $modules = array_values(array_unique($validated['modules']));
+
+        $tenant->update([
+            'enabled_modules' => $modules,
+            'ai_enabled'      => in_array('ai_chat', $modules, true),
+        ]);
+
+        return back()->with('success', "Módulos de la clínica '{$tenant->name}' actualizados con éxito.");
     }
 
     public function createUser(Request $request, $id)

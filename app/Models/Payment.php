@@ -16,6 +16,7 @@ class Payment extends Model
     protected $fillable = [
         'tenant_id',
         'invoice_id',
+        'budget_id',
         'patient_id',
         'customer_name',
         'customer_ci',
@@ -34,6 +35,11 @@ class Payment extends Model
     public function invoice()
     {
         return $this->belongsTo(Invoice::class);
+    }
+
+    public function budget()
+    {
+        return $this->belongsTo(Budget::class);
     }
 
     public function patient()

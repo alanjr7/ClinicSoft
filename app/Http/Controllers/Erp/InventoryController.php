@@ -168,6 +168,9 @@ class InventoryController extends Controller
         $validated = $request->validate([
             'category_id'     => 'required|exists:inventory_categories,id',
             'name'            => 'required|string|max:150',
+            'laboratory'      => 'nullable|string|max:150',
+            'description'     => 'nullable|string|max:1000',
+            'therapeutic_use' => 'nullable|string|max:1000',
             'sku'             => 'nullable|string|max:50',
             'unit_of_measure' => 'required|string|max:20',
             'min_stock_level' => 'required|numeric|min:0',
@@ -194,6 +197,9 @@ class InventoryController extends Controller
 
         $validated = $request->validate([
             'name'            => 'string|max:150',
+            'laboratory'      => 'nullable|string|max:150',
+            'description'     => 'nullable|string|max:1000',
+            'therapeutic_use' => 'nullable|string|max:1000',
             'sku'             => 'nullable|string|max:50',
             'unit_of_measure' => 'string|max:20',
             'min_stock_level' => 'numeric|min:0',

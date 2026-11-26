@@ -220,7 +220,7 @@ function TreatmentsTab({ categories }: { categories: TreatmentCategory[] }) {
             <div className="space-y-2">
               <Label>Nombre *</Label>
               <Input
-                placeholder="Ej. Limpieza dental"
+                placeholder="Ej. Consulta médica general"
                 value={form.name}
                 onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
                 className="h-12 rounded-xl border-[#D1D5DB] focus:border-[#14B8A6] focus:ring-[#14B8A6]"

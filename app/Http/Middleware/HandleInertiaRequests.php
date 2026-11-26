@@ -78,20 +78,33 @@ class HandleInertiaRequests extends Middleware
                 }
             }
 
+            $tenantModules = array_keys(\App\Models\Tenant::ALL_MODULES);
+            $aiEnabled = true;
+            if ($tenantId) {
+                $tenantModel = \App\Models\Tenant::find($tenantId);
+                if ($tenantModel) {
+                    $tenantModules = $tenantModel->getActiveModules();
+                    $aiEnabled = (bool) ($tenantModel->ai_enabled ?? true);
+                    $tenantName = $tenantModel->name;
+                }
+            }
+
             $authData = [
-                'id'          => $user->id,
-                'email'       => $user->email,
-                'first_name'  => $user->first_name,
-                'last_name'   => $user->last_name,
-                'phone'       => $user->phone,
-                'avatar_url'  => $user->avatar_url,
-                'global_role' => $user->global_role,
-                'tenant_id'   => $tenantId,
-                'tenant_name' => $tenantName,
-                'area_name'   => $areaName,
-                'role'        => $role,
-                'patient_id'  => $patientRecord?->id,
-                'permissions' => $permissions,
+                'id'             => $user->id,
+                'email'          => $user->email,
+                'first_name'     => $user->first_name,
+                'last_name'      => $user->last_name,
+                'phone'          => $user->phone,
+                'avatar_url'     => $user->avatar_url,
+                'global_role'    => $user->global_role,
+                'tenant_id'      => $tenantId,
+                'tenant_name'    => $tenantName,
+                'area_name'      => $areaName,
+                'role'           => $role,
+                'patient_id'     => $patientRecord?->id ?? null,
+                'permissions'    => $permissions,
+                'tenant_modules' => $tenantModules,
+                'ai_enabled'     => $aiEnabled,
             ];
         }
 
@@ -99,6 +112,9 @@ class HandleInertiaRequests extends Middleware
             'auth' => [
                 'user' => $authData,
             ],
+            'tenant_modules' => $authData['tenant_modules'] ?? array_keys(\App\Models\Tenant::ALL_MODULES),
+            'all_modules'    => \App\Models\Tenant::ALL_MODULES,
+            'ai_enabled'     => (bool) ($authData['ai_enabled'] ?? true),
             'area_impersonation' => [
                 'is_active'   => (bool) ($isAreaImpersonating ?? false),
                 'tenant_name' => $impersonatedTenantName ?? null,

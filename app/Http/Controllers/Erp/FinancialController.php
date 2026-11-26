@@ -24,15 +24,44 @@ class FinancialController extends Controller
         $tenantId = $request->attributes->get('tenant_id');
 
         $budgets = Budget::where('tenant_id', $tenantId)
-            ->with(['patient:id,first_name,last_name', 'items'])
+            ->with([
+                'patient:id,first_name,last_name',
+                'items.treatment:id,name',
+                'payments:id,budget_id,amount,payment_method,payment_date,created_at',
+            ])
             ->orderByDesc('created_at')
-            ->get();
+            ->get()
+            ->map(function ($b) use ($tenantId) {
+                $directPaid = (float) $b->payments->sum('amount');
+                $invoicePaid = (float) Invoice::where('tenant_id', $tenantId)
+                    ->where('budget_id', $b->id)
+                    ->sum('amount_paid');
+                $b->amount_paid = round($directPaid + $invoicePaid, 2);
+                $b->balance_due = max(0, round((float) $b->total - $b->amount_paid, 2));
+                return $b;
+            });
 
         $patients = Patient::where('tenant_id', $tenantId)->where('is_active', true)
             ->orderBy('last_name')->get(['id', 'first_name', 'last_name']);
 
+        $mirrorTreatmentIds = \App\Models\ServicePackage::where('tenant_id', $tenantId)
+            ->whereNotNull('public_treatment_id')
+            ->pluck('public_treatment_id');
+
         $treatments = Treatment::where('tenant_id', $tenantId)->where('is_active', true)
+            ->when($mirrorTreatmentIds->isNotEmpty(), fn ($q) => $q->whereNotIn('id', $mirrorTreatmentIds))
             ->orderBy('name')->get(['id', 'name', 'base_price']);
+
+        $tenantSetting = \App\Models\TenantSetting::where('tenant_id', $tenantId)->first();
+        $disabledModules = $tenantSetting?->settings['disabled_modules'] ?? [];
+        $packages = [];
+        if (!is_array($disabledModules) || !in_array('packages', $disabledModules, true)) {
+            $packages = \App\Models\ServicePackage::where('tenant_id', $tenantId)
+                ->where('is_active', true)
+                ->with('items')
+                ->orderBy('name')
+                ->get();
+        }
 
         $tenant = \App\Models\Tenant::findOrFail($tenantId);
 
@@ -40,6 +69,7 @@ class FinancialController extends Controller
             'budgets'    => $budgets,
             'patients'   => $patients,
             'treatments' => $treatments,
+            'packages'   => $packages,
             'clinic'     => [
                 'name'     => $tenant->name,
                 'address'  => $tenant->address,
@@ -120,13 +150,91 @@ class FinancialController extends Controller
         $budget = Budget::where('id', $id)->where('tenant_id', $tenantId)->firstOrFail();
 
         $validated = $request->validate([
-            'valid_until' => 'nullable|date',
-            'status'      => 'string',
-            'notes'       => 'nullable|string',
+            'patient_id'            => 'nullable|exists:patients,id',
+            'patient_name'          => 'nullable|string|max:150',
+            'valid_until'           => 'nullable|date',
+            'status'                => 'nullable|string|in:draft,sent,approved,rejected',
+            'notes'                 => 'nullable|string',
+            'discount_amount'       => 'nullable|numeric|min:0',
+            'items'                 => 'nullable|array|min:1',
+            'items.*.treatment_id'  => 'nullable|exists:treatments,id',
+            'items.*.description'   => 'nullable|string',
+            'items.*.quantity'      => 'required_with:items|integer|min:1',
+            'items.*.unit_price'    => 'required_with:items|numeric|min:0',
+            'items.*.discount_amount' => 'nullable|numeric|min:0',
         ]);
 
-        $budget->update($validated);
-        return back()->with('success', 'Presupuesto actualizado.');
+        DB::transaction(function () use ($validated, $budget, $tenantId) {
+            $updateData = [];
+
+            if (array_key_exists('valid_until', $validated)) {
+                $updateData['valid_until'] = $validated['valid_until'];
+            }
+            if (array_key_exists('notes', $validated)) {
+                $updateData['notes'] = $validated['notes'];
+            }
+            if (array_key_exists('discount_amount', $validated)) {
+                $updateData['discount_amount'] = (float) ($validated['discount_amount'] ?? 0);
+            }
+            if (!empty($validated['status'])) {
+                $updateData['status'] = $validated['status'];
+                if ($validated['status'] === 'approved' && !$budget->approved_at) {
+                    $updateData['approved_at'] = now();
+                }
+            }
+
+            if (array_key_exists('patient_id', $validated) || !empty($validated['patient_name'])) {
+                $patientId = $validated['patient_id'] ?? null;
+                if (!$patientId && !empty($validated['patient_name'])) {
+                    $parts = explode(' ', trim($validated['patient_name']), 2);
+                    $existing = Patient::where('tenant_id', $tenantId)
+                        ->where('first_name', $parts[0])
+                        ->where('last_name', $parts[1] ?? '')
+                        ->first();
+                    if ($existing) {
+                        $patientId = $existing->id;
+                    } else {
+                        $patient = Patient::create([
+                            'tenant_id'  => $tenantId,
+                            'created_by' => Auth::id(),
+                            'first_name' => $parts[0],
+                            'last_name'  => $parts[1] ?? '',
+                            'is_active'  => true,
+                        ]);
+                        $patientId = $patient->id;
+                    }
+                }
+                if ($patientId) {
+                    $updateData['patient_id'] = $patientId;
+                }
+            }
+
+            if (!empty($updateData)) {
+                $budget->update($updateData);
+            }
+
+            if (!empty($validated['items'])) {
+                $budget->items()->delete();
+                foreach ($validated['items'] as $item) {
+                    $lineTotal = round(($item['unit_price'] * $item['quantity']) - ($item['discount_amount'] ?? 0), 2);
+                    BudgetItem::create([
+                        'tenant_id'       => $tenantId,
+                        'budget_id'       => $budget->id,
+                        'treatment_id'    => $item['treatment_id'] ?? null,
+                        'description'     => $item['description'] ?? null,
+                        'quantity'        => $item['quantity'],
+                        'unit_price'      => $item['unit_price'],
+                        'discount_amount' => $item['discount_amount'] ?? 0,
+                        'total'           => $lineTotal,
+                    ]);
+                }
+
+                $totals = $this->calcTotals($validated['items'], (float) ($budget->tax_rate ?? 0), (float) ($budget->discount_amount ?? 0));
+                $budget->update($totals);
+            }
+        });
+
+        return back()->with('success', 'Cotización actualizada.');
     }
 
     public function destroyBudget(Request $request, $id)
@@ -214,7 +322,12 @@ class FinancialController extends Controller
         $patients = Patient::where('tenant_id', $tenantId)->where('is_active', true)
             ->orderBy('first_name')->get(['id', 'first_name', 'last_name', 'national_id']);
 
+        $mirrorTreatmentIds = \App\Models\ServicePackage::where('tenant_id', $tenantId)
+            ->whereNotNull('public_treatment_id')
+            ->pluck('public_treatment_id');
+
         $treatments = Treatment::where('tenant_id', $tenantId)->where('is_active', true)
+            ->when($mirrorTreatmentIds->isNotEmpty(), fn ($q) => $q->whereNotIn('id', $mirrorTreatmentIds))
             ->orderBy('name')->get(['id', 'name', 'base_price']);
 
         $accountingAccounts = \App\Models\AccountingAccount::where('tenant_id', $tenantId)
@@ -223,11 +336,27 @@ class FinancialController extends Controller
             ->orderBy('code')
             ->get(['id', 'code', 'name']);
 
+        $approvedBudgets = Budget::where('tenant_id', $tenantId)
+            ->where('status', 'approved')
+            ->with(['items.treatment:id,name', 'payments:id,budget_id,amount'])
+            ->orderByDesc('created_at')
+            ->get(['id', 'patient_id', 'budget_number', 'total', 'status'])
+            ->map(function ($b) use ($tenantId) {
+                $directPaid = (float) $b->payments->sum('amount');
+                $invoicePaid = (float) Invoice::where('tenant_id', $tenantId)
+                    ->where('budget_id', $b->id)
+                    ->sum('amount_paid');
+                $b->amount_paid = round($directPaid + $invoicePaid, 2);
+                $b->balance_due = max(0, round((float) $b->total - $b->amount_paid, 2));
+                return $b;
+            });
+
         return Inertia::render('Payments', [
-            'payments'   => $payments,
-            'patients'   => $patients,
-            'treatments' => $treatments,
-            'accounts'   => $accountingAccounts,
+            'payments'        => $payments,
+            'patients'        => $patients,
+            'treatments'      => $treatments,
+            'accounts'        => $accountingAccounts,
+            'approvedBudgets' => $approvedBudgets,
         ]);
     }
 
@@ -237,9 +366,11 @@ class FinancialController extends Controller
 
         $validated = $request->validate([
             'patient_id'          => 'nullable|exists:patients,id',
+            'budget_id'           => 'nullable|exists:budgets,id',
             'patient_name'        => 'nullable|string',
             'patient_ci'          => 'nullable|string',
             'amount'              => 'nullable|numeric|min:0',
+            'discount_amount'     => 'nullable|numeric|min:0',
             'payment_method'      => 'required|string',
             'notes'               => 'nullable|string',
             'items'               => 'required|array|min:1',
@@ -295,16 +426,33 @@ class FinancialController extends Controller
                 ];
             });
 
-            $totalAmount = $calculatedItems->sum('amount');
+            $subtotal = round((float) $calculatedItems->sum('amount'), 2);
+            $discountAmount = min($subtotal, max(0, round((float) ($validated['discount_amount'] ?? 0), 2)));
+            $totalAmount = max(0, round($subtotal - $discountAmount, 2));
+
+            $validBudgetId = null;
+            if (!empty($validated['budget_id'])) {
+                $budget = Budget::where('id', $validated['budget_id'])
+                    ->where('tenant_id', $tenantId)
+                    ->where('status', 'approved')
+                    ->first();
+                if ($budget) {
+                    $validBudgetId = $budget->id;
+                }
+            }
 
             $payment = Payment::create([
-                'tenant_id'      => $tenantId,
-                'patient_id'     => $patient->id,
-                'received_by'    => Auth::id(),
-                'amount'         => $totalAmount,
-                'payment_method' => $validated['payment_method'],
-                'notes'          => $validated['notes'] ?? null,
-                'payment_date'   => now(),
+                'tenant_id'       => $tenantId,
+                'budget_id'       => $validBudgetId,
+                'patient_id'      => $patient->id,
+                'received_by'     => Auth::id(),
+                'amount'          => $totalAmount,
+                'subtotal'        => $subtotal,
+                'discount_amount' => $discountAmount,
+                'total_amount'    => $totalAmount,
+                'payment_method'  => $validated['payment_method'],
+                'notes'           => $validated['notes'] ?? null,
+                'payment_date'    => now(),
             ]);
 
             foreach ($calculatedItems as $item) {
@@ -317,15 +465,13 @@ class FinancialController extends Controller
                 ]);
             }
 
-            if (!empty($validated['account_id'])) {
-                \App\Services\AccountingEntryService::recordPaymentEntry(
-                    tenantId: $tenantId,
-                    payment: $payment,
-                    description: 'Ingreso por pago de paciente: ' . $patient->first_name . ' ' . $patient->last_name,
-                    accountAssetId: $validated['account_id'],
-                    incomeAccountCode: '4100'
-                );
-            }
+            \App\Services\AccountingEntryService::recordPaymentEntry(
+                tenantId: $tenantId,
+                payment: $payment,
+                description: 'Ingreso por pago de paciente: ' . $patient->first_name . ' ' . $patient->last_name,
+                accountAssetId: $validated['account_id'] ?? null,
+                incomeAccountCode: '4100'
+            );
 
             return $payment;
         });

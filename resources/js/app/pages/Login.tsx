@@ -295,7 +295,7 @@ export default function Login() {
               Acceso a Modo Prueba
             </DialogTitle>
             <DialogDescription className="text-xs text-[#6B7280]">
-              Ingresa tus datos para acceder instantáneamente a un entorno interactivo de prueba con datos odontológicos de demostración.
+              Ingresa tus datos para acceder instantáneamente a un entorno interactivo de prueba con datos clínicos de demostración.
             </DialogDescription>
           </DialogHeader>
 
@@ -353,7 +353,7 @@ export default function Login() {
               <div className="relative">
                 <Building2 className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#9CA3AF]" />
                 <Input
-                  placeholder="Ej. Clínica Dental Sonrisas"
+                  placeholder="Ej. Clínica Médica Central"
                   value={demoForm.company_name}
                   onChange={(e) => setDemoForm(f => ({ ...f, company_name: e.target.value }))}
                   className="pl-10 h-11 rounded-xl border-[#D1D5DB] focus:border-[#14B8A6] focus:ring-[#14B8A6] text-sm"

@@ -1018,7 +1018,7 @@ export default function ClinicalHistory({
           record={selectedRecord}
           patient={patientDetail}
           fallbackPatientName={selectedPatientName}
-          clinicName={user?.tenant_name ?? 'Clínica Dental'}
+          clinicName={user?.tenant_name ?? 'Clínica Médica'}
           professional={user ? `Dr. ${user.first_name} ${user.last_name}` : null}
         />
       )}
@@ -1074,7 +1074,7 @@ function PrintView({ record, patient, fallbackPatientName, clinicName, professio
           {clinicName}
         </h1>
         <div style={{ fontSize: "10pt", fontStyle: "italic" }}>
-          Historial Clínico Dental
+          Historial Clínico Médico
         </div>
       </header>
 

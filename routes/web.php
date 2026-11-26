@@ -16,11 +16,14 @@ use App\Http\Controllers\Erp\PdfController;
 use App\Http\Controllers\Erp\FinancialReportController;
 use App\Http\Controllers\Erp\ExportController;
 use App\Http\Controllers\SuperAdmin\TenantController;
+use App\Http\Controllers\SuperAdmin\TenantCreditController;
 use App\Http\Controllers\SuperAdmin\UserController as SAUserController;
 use App\Http\Controllers\SuperAdmin\PlanController;
 use App\Http\Controllers\Erp\RadiographController;
 use App\Http\Controllers\Erp\SurgeryController;
 use App\Http\Controllers\Erp\AuditLogController;
+use App\Http\Controllers\Erp\PackageController;
+use App\Http\Controllers\Erp\AiAgentController;
 use App\Http\Controllers\PublicAppointmentController;
 
 /*
@@ -93,6 +96,15 @@ Route::middleware(['auth', 'checkTenant'])->group(function () {
     Route::get('/invoices',           [FinancialController::class, 'indexInvoices'])->name('invoices.index');
     Route::post('/invoices',          [FinancialController::class, 'storeInvoice'])->name('invoices.store');
 
+    // Paquetes y Promos (desactivable desde SuperAdmin)
+    Route::get('/packages',                      [PackageController::class, 'index'])->name('packages.index');
+    Route::post('/packages',                     [PackageController::class, 'store'])->name('packages.store');
+    Route::put('/packages/{id}',                 [PackageController::class, 'update'])->name('packages.update');
+    Route::post('/packages/{id}/image',          [PackageController::class, 'uploadImage'])->name('packages.image');
+    Route::patch('/packages/{id}/toggle',        [PackageController::class, 'toggleActive'])->name('packages.toggle');
+    Route::patch('/packages/{id}/toggle-public', [PackageController::class, 'togglePublic'])->name('packages.toggle-public');
+    Route::delete('/packages/{id}',              [PackageController::class, 'destroy'])->name('packages.destroy');
+
     // Inventory
     Route::get('/inventory',              [InventoryController::class, 'index'])->name('inventory.index');
     Route::post('/inventory/items',       [InventoryController::class, 'storeItem'])->name('inventory.store');
@@ -143,6 +155,12 @@ Route::middleware(['auth', 'checkTenant'])->group(function () {
         return inertia('ChatGuide');
     })->name('chat-guide');
 
+    // Asistente Clínico IA (Chat completo + Widget flotante)
+    Route::get('/ai-chat',          [AiAgentController::class, 'index'])->name('ai-chat.index');
+    Route::post('/ai-agent/message',[AiAgentController::class, 'message'])->name('ai-agent.message');
+    Route::get('/ai-agent/history', [AiAgentController::class, 'history'])->name('ai-agent.history');
+    Route::post('/ai-agent/reset',  [AiAgentController::class, 'reset'])->name('ai-agent.reset');
+
     // ── PDF Downloads ─────────────────────────────────────────────────────
     Route::get('/invoices/{id}/pdf',              [PdfController::class, 'invoicePdf'])->name('invoices.pdf');
     Route::get('/budgets/{id}/pdf',               [PdfController::class, 'budgetPdf'])->name('budgets.pdf');
@@ -169,10 +187,15 @@ Route::middleware(['auth', 'checkTenant'])->group(function () {
 Route::prefix('superadmin')->name('superadmin.')->middleware(['auth', 'superadmin'])->group(function () {
     Route::get('/',                              [TenantController::class, 'dashboard'])->name('dashboard');
     Route::get('/clinics',                       [TenantController::class, 'index'])->name('clinics.index');
+    Route::get('/credits',                       [TenantCreditController::class, 'index'])->name('credits.index');
+    Route::post('/clinics/{id}/credits',         [TenantCreditController::class, 'updateCredits'])->name('clinics.credits.update');
+    Route::get('/clinics/{id}/credits-detail',   [TenantCreditController::class, 'showDetail'])->name('clinics.credits.detail');
     Route::get('/clinics/{id}',                  [TenantController::class, 'show'])->name('clinics.show');
     Route::post('/clinics',                      [TenantController::class, 'store'])->name('clinics.store');
     Route::put('/clinics/{id}',                  [TenantController::class, 'update'])->name('clinics.update');
     Route::patch('/clinics/{id}/status',         [TenantController::class, 'toggleStatus'])->name('clinics.status');
+    Route::patch('/clinics/{id}/ai-status',      [TenantController::class, 'toggleAiStatus'])->name('clinics.ai-status');
+    Route::patch('/clinics/{id}/modules',        [TenantController::class, 'updateModules'])->name('clinics.modules');
     Route::post('/clinics/{id}/users',           [TenantController::class, 'createUser'])->name('clinics.users.store');
     Route::put('/clinics/{tenantId}/users/{userId}',           [TenantController::class, 'updateUser'])->name('clinics.users.update');
     Route::post('/clinics/{tenantId}/users/{userId}/password', [TenantController::class, 'resetUserPassword'])->name('clinics.users.password');

@@ -7,11 +7,12 @@ import {
   DollarSign, CreditCard, QrCode, History, Sparkles, Minus, X, Check, FileText
 } from 'lucide-react';
 import Layout from '../components/Layout';
-import { Button }  from '../components/ui/button';
-import { Input }   from '../components/ui/input';
-import { Label }   from '../components/ui/label';
+import { BOLIVIA_MEDICATIONS, BOLIVIA_LABORATORIES } from '../../data/boliviaMedications';
+import { Button } from '../components/ui/button';
+import { Input } from '../components/ui/input';
+import { Label } from '../components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card';
-import { Badge }   from '../components/ui/badge';
+import { Badge } from '../components/ui/badge';
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from '../components/ui/table';
@@ -28,6 +29,7 @@ interface Category { id: string; name: string; description?: string | null; }
 interface InventoryItem {
   id: string;
   name: string;
+  laboratory?: string | null;
   description: string | null;
   sku: string | null;
   unit: string;
@@ -87,13 +89,13 @@ interface PosSale {
 }
 
 interface Props {
-  items:        InventoryItem[];
-  categories:   Category[];
-  filters:      { search: string };
-  patients?:    Patient[];
-  accounts?:    AccountingAccount[];
-  sales?:       PosSale[];
-  clinic?:      {
+  items: InventoryItem[];
+  categories: Category[];
+  filters: { search: string };
+  patients?: Patient[];
+  accounts?: AccountingAccount[];
+  sales?: PosSale[];
+  clinic?: {
     name: string;
     address?: string;
     phone?: string;
@@ -110,19 +112,19 @@ interface CartItem {
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 function stockStatus(item: InventoryItem): 'out' | 'low' | 'ok' {
-  if (item.current_stock <= 0)                    return 'out';
+  if (item.current_stock <= 0) return 'out';
   if (item.current_stock <= item.min_stock_level) return 'low';
   return 'ok';
 }
 
 const STATUS_CFG = {
-  ok:  { label: 'En Stock',   className: 'bg-[#F0FDFA] dark:bg-teal-950/40 text-[#14B8A6] dark:text-[#2DD4BF] hover:bg-[#F0FDFA]' },
+  ok: { label: 'En Stock', className: 'bg-[#F0FDFA] dark:bg-teal-950/40 text-[#14B8A6] dark:text-[#2DD4BF] hover:bg-[#F0FDFA]' },
   low: { label: 'Stock Bajo', className: 'bg-[#FEF3C7] dark:bg-amber-950/40 text-[#F59E0B] dark:text-amber-400 hover:bg-[#FEF3C7]' },
-  out: { label: 'Agotado',    className: 'bg-[#FEE2E2] dark:bg-red-950/40 text-[#EF4444] dark:text-red-400 hover:bg-[#FEE2E2]' },
+  out: { label: 'Agotado', className: 'bg-[#FEE2E2] dark:bg-red-950/40 text-[#EF4444] dark:text-red-400 hover:bg-[#FEE2E2]' },
 } as const;
 
 function emptyForm() {
-  return { name: '', category_id: '', sku: '', unit_of_measure: 'pza', min_stock_level: '0', current_stock: '0', unit_cost: '' };
+  return { name: '', laboratory: '', category_id: '', sku: '', unit_of_measure: 'pza', min_stock_level: '0', current_stock: '0', unit_cost: '', therapeutic_use: '' };
 }
 
 function emptyMovement() {
@@ -141,57 +143,57 @@ export default function Inventory({
   clinic,
 }: Props) {
   // ── Main view toggle ──────────────────────────────────────────────────────
-  const [activeTab, setActiveTab]             = useState<'inventory' | 'pharmacy'>('pharmacy');
-  const [pharmacySubTab, setPharmacySubTab]   = useState<'pos' | 'history'>('pos');
+  const [activeTab, setActiveTab] = useState<'inventory' | 'pharmacy'>('pharmacy');
+  const [pharmacySubTab, setPharmacySubTab] = useState<'pos' | 'history'>('pos');
 
   // ── General State ─────────────────────────────────────────────────────────
-  const [search, setSearch]                   = useState(filters.search ?? '');
-  const [categories, setCategories]           = useState<Category[]>(initialCategories);
+  const [search, setSearch] = useState(filters.search ?? '');
+  const [categories, setCategories] = useState<Category[]>(initialCategories);
 
   // ── Create modal ──
-  const [showModal, setShowModal]             = useState(false);
-  const [saving, setSaving]                   = useState(false);
-  const [saveError, setSaveError]             = useState<string | null>(null);
-  const [form, setForm]                       = useState(emptyForm);
+  const [showModal, setShowModal] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [form, setForm] = useState(emptyForm);
 
   // ── Edit modal ──
-  const [showEditModal, setShowEditModal]     = useState(false);
-  const [editItem, setEditItem]               = useState<InventoryItem | null>(null);
-  const [editForm, setEditForm]               = useState(emptyForm);
-  const [editSaving, setEditSaving]           = useState(false);
-  const [editError, setEditError]             = useState<string | null>(null);
+  const [showEditModal, setShowEditModal] = useState(false);
+  const [editItem, setEditItem] = useState<InventoryItem | null>(null);
+  const [editForm, setEditForm] = useState(emptyForm);
+  const [editSaving, setEditSaving] = useState(false);
+  const [editError, setEditError] = useState<string | null>(null);
 
   // ── Movement modal ──
   const [showMovementModal, setShowMovementModal] = useState(false);
-  const [movementForm, setMovementForm]           = useState(emptyMovement);
-  const [movementSaving, setMovementSaving]       = useState(false);
-  const [movementError, setMovementError]         = useState<string | null>(null);
+  const [movementForm, setMovementForm] = useState(emptyMovement);
+  const [movementSaving, setMovementSaving] = useState(false);
+  const [movementError, setMovementError] = useState<string | null>(null);
 
   // ── Category modal ──
   const [showCategoryModal, setShowCategoryModal] = useState(false);
   const [isCreatingCategory, setIsCreatingCategory] = useState(false);
-  const [newCategoryName, setNewCategoryName]       = useState('');
-  const [categorySaving, setCategorySaving]         = useState(false);
-  const [categoryError, setCategoryError]           = useState<string | null>(null);
+  const [newCategoryName, setNewCategoryName] = useState('');
+  const [categorySaving, setCategorySaving] = useState(false);
+  const [categoryError, setCategoryError] = useState<string | null>(null);
 
   // ── Pharmacy POS State ────────────────────────────────────────────────────
-  const [posSearch, setPosSearch]             = useState('');
+  const [posSearch, setPosSearch] = useState('');
   const [posCategoryFilter, setPosCategoryFilter] = useState('all');
-  const [cart, setCart]                       = useState<CartItem[]>([]);
+  const [cart, setCart] = useState<CartItem[]>([]);
   const [selectedPatientId, setSelectedPatientId] = useState<string>('walkin');
-  const [walkinName, setWalkinName]           = useState('');
-  const [walkinCi, setWalkinCi]               = useState('');
-  const [paymentMethod, setPaymentMethod]     = useState<'cash' | 'card' | 'transfer' | 'other'>('cash');
-  const [accountId, setAccountId]             = useState<string>(accounts[0]?.id ?? '');
-  const [discount, setDiscount]               = useState<string>('0');
-  const [receivedAmount, setReceivedAmount]   = useState<string>('');
-  const [posNotes, setPosNotes]               = useState('');
-  const [posSaving, setPosSaving]             = useState(false);
-  const [posError, setPosError]               = useState<string | null>(null);
+  const [walkinName, setWalkinName] = useState('');
+  const [walkinCi, setWalkinCi] = useState('');
+  const [paymentMethod, setPaymentMethod] = useState<'cash' | 'card' | 'transfer' | 'other'>('cash');
+  const [accountId, setAccountId] = useState<string>(accounts[0]?.id ?? '');
+  const [discount, setDiscount] = useState<string>('0');
+  const [receivedAmount, setReceivedAmount] = useState<string>('');
+  const [posNotes, setPosNotes] = useState('');
+  const [posSaving, setPosSaving] = useState(false);
+  const [posError, setPosError] = useState<string | null>(null);
 
   // ── Ticket Modal State ────────────────────────────────────────────────────
-  const [printedTicket, setPrintedTicket]     = useState<PosSale | null>(null);
-  const ticketRef                             = useRef<HTMLDivElement>(null);
+  const [printedTicket, setPrintedTicket] = useState<PosSale | null>(null);
+  const ticketRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => { setCategories(initialCategories); }, [initialCategories]);
 
@@ -222,9 +224,9 @@ export default function Inventory({
 
   // ── General Inventory Stats ───────────────────────────────────────────────
   const totalItems = items.length;
-  const lowCount   = items.filter(i => stockStatus(i) !== 'ok').length;
-  const okCount    = items.filter(i => stockStatus(i) === 'ok').length;
-  const lowItems   = items.filter(i => stockStatus(i) !== 'ok');
+  const lowCount = items.filter(i => stockStatus(i) !== 'ok').length;
+  const okCount = items.filter(i => stockStatus(i) === 'ok').length;
+  const lowItems = items.filter(i => stockStatus(i) !== 'ok');
 
   // ── POS Calculations ──────────────────────────────────────────────────────
   const cartSubtotal = useMemo(() => {
@@ -237,7 +239,29 @@ export default function Inventory({
   const changeDue = Math.max(0, numericReceived - cartTotal);
 
   // ── General Handlers ──────────────────────────────────────────────────────
-  function openModal() { setForm(emptyForm()); setSaveError(null); setIsCreatingCategory(false); setShowModal(true); }
+  const [showMedSuggestions, setShowMedSuggestions] = useState(false);
+  const [showLabSuggestions, setShowLabSuggestions] = useState(false);
+
+  const matchedMedications = useMemo(() => {
+    const q = form.name.trim().toLowerCase();
+    if (!q) return [];
+    return BOLIVIA_MEDICATIONS
+      .filter((m) =>
+        (m.name.toLowerCase().includes(q) || m.therapeutic_use.toLowerCase().includes(q)) &&
+        m.name.toLowerCase() !== q
+      )
+      .slice(0, 3);
+  }, [form.name]);
+
+  const matchedLaboratories = useMemo(() => {
+    const q = (form.laboratory || '').trim().toLowerCase();
+    if (!q) return BOLIVIA_LABORATORIES.slice(0, 3);
+    return BOLIVIA_LABORATORIES
+      .filter((lab) => lab.toLowerCase().includes(q) && lab.toLowerCase() !== q)
+      .slice(0, 3);
+  }, [form.laboratory]);
+
+  function openModal() { setForm(emptyForm()); setSaveError(null); setIsCreatingCategory(false); setShowMedSuggestions(false); setShowLabSuggestions(false); setShowModal(true); }
   function closeModal() { setShowModal(false); setSaveError(null); }
 
   function handleSubmit(e: React.FormEvent) {
@@ -248,17 +272,19 @@ export default function Inventory({
     }
     setSaving(true);
     router.post('/inventory/items', {
-      name:             form.name,
-      category_id:      form.category_id,
-      sku:              form.sku || null,
-      unit_of_measure:  form.unit_of_measure,
-      min_stock_level:  Number(form.min_stock_level),
-      current_stock:    Number(form.current_stock),
-      unit_cost:        form.unit_cost ? Number(form.unit_cost) : null,
+      name: form.name,
+      laboratory: form.laboratory || null,
+      category_id: form.category_id,
+      sku: form.sku || null,
+      unit_of_measure: form.unit_of_measure,
+      min_stock_level: Number(form.min_stock_level),
+      current_stock: Number(form.current_stock),
+      unit_cost: form.unit_cost ? Number(form.unit_cost) : null,
+      therapeutic_use: form.therapeutic_use || null,
     }, {
       onSuccess: closeModal,
-      onError:   () => setSaveError('No se pudo crear el artículo. Verifica los datos.'),
-      onFinish:  () => setSaving(false),
+      onError: () => setSaveError('No se pudo crear el artículo. Verifica los datos.'),
+      onFinish: () => setSaving(false),
     });
   }
 
@@ -267,13 +293,15 @@ export default function Inventory({
   function openEditModal(item: InventoryItem) {
     setEditItem(item);
     setEditForm({
-      name:            item.name,
-      category_id:     item.category?.id ?? (item as any).category_id ?? '',
-      sku:             item.sku ?? '',
+      name: item.name,
+      laboratory: item.laboratory ?? '',
+      category_id: item.category?.id ?? (item as any).category_id ?? '',
+      sku: item.sku ?? '',
       unit_of_measure: item.unit,
       min_stock_level: String(item.min_stock_level),
-      current_stock:   String(item.current_stock),
-      unit_cost:       item.unit_cost != null ? String(item.unit_cost) : '',
+      current_stock: String(item.current_stock),
+      unit_cost: item.unit_cost != null ? String(item.unit_cost) : '',
+      therapeutic_use: (item as any).therapeutic_use ?? '',
     });
     setEditError(null);
     setShowEditModal(true);
@@ -287,18 +315,20 @@ export default function Inventory({
     }
     setEditSaving(true);
     const payload: Record<string, any> = {
-      name:             editForm.name,
-      sku:              editForm.sku || null,
-      unit_of_measure:  editForm.unit_of_measure,
-      min_stock_level:  Number(editForm.min_stock_level),
-      unit_cost:        editForm.unit_cost ? Number(editForm.unit_cost) : null,
+      name: editForm.name,
+      laboratory: editForm.laboratory || null,
+      sku: editForm.sku || null,
+      unit_of_measure: editForm.unit_of_measure,
+      min_stock_level: Number(editForm.min_stock_level),
+      unit_cost: editForm.unit_cost ? Number(editForm.unit_cost) : null,
+      therapeutic_use: editForm.therapeutic_use || null,
     };
     if (editForm.category_id) payload.category_id = editForm.category_id;
 
     router.put(`/inventory/items/${editItem.id}`, payload, {
       onSuccess: () => setShowEditModal(false),
-      onError:   () => setEditError('No se pudo actualizar el artículo.'),
-      onFinish:  () => setEditSaving(false),
+      onError: () => setEditError('No se pudo actualizar el artículo.'),
+      onFinish: () => setEditSaving(false),
     });
   }
 
@@ -325,14 +355,14 @@ export default function Inventory({
     }
     setMovementSaving(true);
     router.post('/inventory/movements', {
-      item_id:       movementForm.item_id,
+      item_id: movementForm.item_id,
       movement_type: movementForm.movement_type,
-      quantity:      Number(movementForm.quantity),
-      notes:         movementForm.notes || null,
+      quantity: Number(movementForm.quantity),
+      notes: movementForm.notes || null,
     }, {
       onSuccess: () => setShowMovementModal(false),
-      onError:   () => setMovementError('No se pudo registrar el movimiento.'),
-      onFinish:  () => setMovementSaving(false),
+      onError: () => setMovementError('No se pudo registrar el movimiento.'),
+      onFinish: () => setMovementSaving(false),
     });
   }
 
@@ -352,7 +382,7 @@ export default function Inventory({
         setNewCategoryName('');
         setIsCreatingCategory(false);
       },
-      onError:  () => setCategoryError('No se pudo crear la categoría.'),
+      onError: () => setCategoryError('No se pudo crear la categoría.'),
       onFinish: () => setCategorySaving(false),
     });
   }
@@ -423,18 +453,18 @@ export default function Inventory({
     const patientObj = isPatient ? patients.find(p => p.id === selectedPatientId) : null;
 
     const payload = {
-      patient_id:       isPatient ? selectedPatientId : null,
-      patient_name:     isPatient ? (patientObj ? `${patientObj.first_name} ${patientObj.last_name}` : '') : (walkinName.trim() || 'Cliente Mostrador'),
-      patient_ci:       isPatient ? (patientObj?.national_id || '') : (walkinCi.trim() || null),
-      payment_method:   paymentMethod,
-      account_id:       accountId || null,
-      discount_amount:  numericDiscount,
-      received_amount:  numericReceived,
-      notes:            posNotes.trim() || null,
-      items:            cart.map(c => ({
-        id:       c.item.id,
+      patient_id: isPatient ? selectedPatientId : null,
+      patient_name: isPatient ? (patientObj ? `${patientObj.first_name} ${patientObj.last_name}` : '') : (walkinName.trim() || 'Cliente Mostrador'),
+      patient_ci: isPatient ? (patientObj?.national_id || '') : (walkinCi.trim() || null),
+      payment_method: paymentMethod,
+      account_id: accountId || null,
+      discount_amount: numericDiscount,
+      received_amount: numericReceived,
+      notes: posNotes.trim() || null,
+      items: cart.map(c => ({
+        id: c.item.id,
         quantity: c.quantity,
-        price:    c.price,
+        price: c.price,
       })),
     };
 
@@ -443,32 +473,32 @@ export default function Inventory({
         // Build receipt object for direct viewing/reprinting
         const newTicketNumber = `POS-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${Math.floor(1000 + Math.random() * 9000)}`;
         const receipt: PosSale = {
-          id:             String(Date.now()),
-          ticket_number:  newTicketNumber,
-          date:           new Date().toLocaleString('es-BO', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }),
-          patient_name:   payload.patient_name,
-          patient_ci:     payload.patient_ci,
+          id: String(Date.now()),
+          ticket_number: newTicketNumber,
+          date: new Date().toLocaleString('es-BO', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }),
+          patient_name: payload.patient_name,
+          patient_ci: payload.patient_ci,
           payment_method: paymentMethod,
           items: cart.map(c => ({
-            id:         c.item.id,
-            name:       c.item.name,
-            unit:       c.item.unit,
-            quantity:   c.quantity,
+            id: c.item.id,
+            name: c.item.name,
+            unit: c.item.unit,
+            quantity: c.quantity,
             unit_price: c.price,
-            total:      c.price * c.quantity,
+            total: c.price * c.quantity,
           })),
-          subtotal:        cartSubtotal,
-          discount:        numericDiscount,
-          tax_amount:      0,
-          total:           cartTotal,
+          subtotal: cartSubtotal,
+          discount: numericDiscount,
+          tax_amount: 0,
+          total: cartTotal,
           received_amount: numericReceived,
-          change_amount:   changeDue,
-          notes:           posNotes,
-          cashier:         'Cajero / Farmacia',
+          change_amount: changeDue,
+          notes: posNotes,
+          cashier: 'Cajero / Farmacia',
           clinic: {
-            name:     clinic?.name ?? 'ClinicSoft - Farmacia',
-            address:  clinic?.address ?? '',
-            phone:    clinic?.phone ?? '',
+            name: clinic?.name ?? 'ClinicSoft - Farmacia',
+            address: clinic?.address ?? '',
+            phone: clinic?.phone ?? '',
             currency: clinic?.currency ?? 'BOB',
           },
         };
@@ -708,9 +738,9 @@ export default function Inventory({
   }
 
   const MOVEMENT_TYPES = [
-    { value: 'in',         label: 'Entrada de stock',  icon: <ArrowDown  className="w-4 h-4 text-emerald-500" /> },
-    { value: 'out',        label: 'Salida de stock',   icon: <ArrowUp    className="w-4 h-4 text-red-500" /> },
-    { value: 'adjustment', label: 'Ajuste de stock',   icon: <SlidersHorizontal className="w-4 h-4 text-blue-500" /> },
+    { value: 'in', label: 'Entrada de stock', icon: <ArrowDown className="w-4 h-4 text-emerald-500" /> },
+    { value: 'out', label: 'Salida de stock', icon: <ArrowUp className="w-4 h-4 text-red-500" /> },
+    { value: 'adjustment', label: 'Ajuste de stock', icon: <SlidersHorizontal className="w-4 h-4 text-blue-500" /> },
   ] as const;
 
   return (
@@ -732,11 +762,10 @@ export default function Inventory({
           <button
             type="button"
             onClick={() => setActiveTab('inventory')}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold text-xs transition-all cursor-pointer ${
-              activeTab === 'inventory'
-                ? 'bg-white dark:bg-[#0F172A] text-[#14B8A6] dark:text-[#2DD4BF] shadow-sm font-bold'
-                : 'text-[#64748B] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-white'
-            }`}
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold text-xs transition-all cursor-pointer ${activeTab === 'inventory'
+              ? 'bg-white dark:bg-[#0F172A] text-[#14B8A6] dark:text-[#2DD4BF] shadow-sm font-bold'
+              : 'text-[#64748B] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-white'
+              }`}
           >
             <Boxes className="w-3.5 h-3.5" />
             <span>Inventario General</span>
@@ -744,11 +773,10 @@ export default function Inventory({
           <button
             type="button"
             onClick={() => setActiveTab('pharmacy')}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold text-xs transition-all cursor-pointer ${
-              activeTab === 'pharmacy'
-                ? 'bg-[#14B8A6] text-white shadow-sm font-bold'
-                : 'text-[#64748B] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-white'
-            }`}
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold text-xs transition-all cursor-pointer ${activeTab === 'pharmacy'
+              ? 'bg-[#14B8A6] text-white shadow-sm font-bold'
+              : 'text-[#64748B] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-white'
+              }`}
           >
             <Pill className="w-3.5 h-3.5" />
             <span>Farmacia & POS</span>
@@ -878,6 +906,7 @@ export default function Inventory({
                                 </div>
                                 <div>
                                   <p className="text-xs font-medium text-[#111827] dark:text-[#F8FAFC]">{item.name}</p>
+                                  {item.laboratory && <p className="text-[10px] font-semibold text-sky-600 dark:text-sky-400">Lab: {item.laboratory}</p>}
                                   {item.sku && <p className="text-[10px] text-[#9CA3AF]">SKU: {item.sku}</p>}
                                 </div>
                               </div>
@@ -944,18 +973,17 @@ export default function Inventory({
       {/* ────────────────────────────────────────────────────────────────────────── */}
       {activeTab === 'pharmacy' && (
         <div className="flex-1 flex flex-col min-h-0 pt-2.5 overflow-hidden">
-          
+
           {/* Sub Navigation Bar */}
           <div className="flex items-center justify-between gap-2 bg-white dark:bg-[#0F172A] px-3 py-1.5 rounded-xl border border-[#E5E7EB] dark:border-[#1E293B] shadow-sm shrink-0 mb-2.5">
             <div className="flex items-center gap-1">
               <button
                 type="button"
                 onClick={() => setPharmacySubTab('pos')}
-                className={`flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                  pharmacySubTab === 'pos'
-                    ? 'bg-[#14B8A6] text-white shadow-sm'
-                    : 'text-[#64748B] dark:text-[#94A3B8] hover:bg-[#F8FAFC] dark:hover:bg-[#1E293B]'
-                }`}
+                className={`flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${pharmacySubTab === 'pos'
+                  ? 'bg-[#14B8A6] text-white shadow-sm'
+                  : 'text-[#64748B] dark:text-[#94A3B8] hover:bg-[#F8FAFC] dark:hover:bg-[#1E293B]'
+                  }`}
               >
                 <ShoppingCart className="w-3.5 h-3.5" />
                 <span>Punto de Venta (POS)</span>
@@ -963,11 +991,10 @@ export default function Inventory({
               <button
                 type="button"
                 onClick={() => setPharmacySubTab('history')}
-                className={`flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                  pharmacySubTab === 'history'
-                    ? 'bg-[#14B8A6] text-white shadow-sm'
-                    : 'text-[#64748B] dark:text-[#94A3B8] hover:bg-[#F8FAFC] dark:hover:bg-[#1E293B]'
-                }`}
+                className={`flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${pharmacySubTab === 'history'
+                  ? 'bg-[#14B8A6] text-white shadow-sm'
+                  : 'text-[#64748B] dark:text-[#94A3B8] hover:bg-[#F8FAFC] dark:hover:bg-[#1E293B]'
+                  }`}
               >
                 <Receipt className="w-3.5 h-3.5" />
                 <span>Historial de Tickets ({sales.length})</span>
@@ -978,7 +1005,7 @@ export default function Inventory({
           {/* ── SUB-VIEW: POS (3 COLUMNAS SIN SCROLL GLOBAL) ── */}
           {pharmacySubTab === 'pos' && (
             <div className="flex-1 grid grid-cols-12 gap-3 min-h-0 overflow-hidden">
-              
+
               {/* ═════════════════════════════════════════════════════════════════ */}
               {/* COLUMNA 1: CATÁLOGO & BÚSQUEDA DE MEDICAMENTOS (4 cols)           */}
               {/* ═════════════════════════════════════════════════════════════════ */}
@@ -1000,11 +1027,10 @@ export default function Inventory({
                   <button
                     type="button"
                     onClick={() => setPosCategoryFilter('all')}
-                    className={`px-2.5 py-1 rounded-md font-medium whitespace-nowrap transition-colors cursor-pointer ${
-                      posCategoryFilter === 'all'
-                        ? 'bg-[#14B8A6] text-white font-bold'
-                        : 'bg-[#F1F5F9] dark:bg-[#1E293B] text-[#64748B] dark:text-[#94A3B8]'
-                    }`}
+                    className={`px-2.5 py-1 rounded-md font-medium whitespace-nowrap transition-colors cursor-pointer ${posCategoryFilter === 'all'
+                      ? 'bg-[#14B8A6] text-white font-bold'
+                      : 'bg-[#F1F5F9] dark:bg-[#1E293B] text-[#64748B] dark:text-[#94A3B8]'
+                      }`}
                   >
                     Todas ({items.length})
                   </button>
@@ -1013,11 +1039,10 @@ export default function Inventory({
                       key={c.id}
                       type="button"
                       onClick={() => setPosCategoryFilter(c.id)}
-                      className={`px-2 py-1 rounded-md font-medium whitespace-nowrap transition-colors cursor-pointer ${
-                        posCategoryFilter === c.id
-                          ? 'bg-[#14B8A6] text-white font-bold'
-                          : 'bg-[#F1F5F9] dark:bg-[#1E293B] text-[#64748B] dark:text-[#94A3B8]'
-                      }`}
+                      className={`px-2 py-1 rounded-md font-medium whitespace-nowrap transition-colors cursor-pointer ${posCategoryFilter === c.id
+                        ? 'bg-[#14B8A6] text-white font-bold'
+                        : 'bg-[#F1F5F9] dark:bg-[#1E293B] text-[#64748B] dark:text-[#94A3B8]'
+                        }`}
                     >
                       {c.name}
                     </button>
@@ -1040,17 +1065,21 @@ export default function Inventory({
                         <div
                           key={it.id}
                           onClick={() => !isOutOfStock && addToCart(it)}
-                          className={`p-2.5 rounded-xl border transition-all select-none flex items-center justify-between gap-2 ${
-                            isOutOfStock
-                              ? 'opacity-40 bg-[#F1F5F9] dark:bg-[#1E293B]/40 border-[#E2E8F0] dark:border-[#1E293B] cursor-not-allowed'
-                              : 'bg-[#F8FAFC] dark:bg-[#111827] border-[#E5E7EB] dark:border-[#1E293B] hover:border-[#14B8A6] hover:bg-white dark:hover:bg-[#0F172A] cursor-pointer shadow-xs'
-                          }`}
+                          className={`p-2.5 rounded-xl border transition-all select-none flex items-center justify-between gap-2 ${isOutOfStock
+                            ? 'opacity-40 bg-[#F1F5F9] dark:bg-[#1E293B]/40 border-[#E2E8F0] dark:border-[#1E293B] cursor-not-allowed'
+                            : 'bg-[#F8FAFC] dark:bg-[#111827] border-[#E5E7EB] dark:border-[#1E293B] hover:border-[#14B8A6] hover:bg-white dark:hover:bg-[#0F172A] cursor-pointer shadow-xs'
+                            }`}
                         >
                           <div className="min-w-0 flex-1">
-                            <div className="flex items-center gap-1.5">
+                            <div className="flex items-center gap-1.5 min-w-0">
                               <span className="font-semibold text-xs text-[#111827] dark:text-[#F8FAFC] truncate">
                                 {it.name}
                               </span>
+                              {it.laboratory && (
+                                <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-sky-50 dark:bg-sky-950/50 text-[#0284C7] dark:text-[#38BDF8] border border-sky-200/60 dark:border-sky-800/50 truncate max-w-[130px] shrink-0" title={it.laboratory}>
+                                  {it.laboratory}
+                                </span>
+                              )}
                               {inCart && (
                                 <span className="bg-[#14B8A6] text-white text-[10px] font-bold px-1.5 py-0.2 rounded-full shrink-0">
                                   x{inCart.quantity}
@@ -1248,11 +1277,10 @@ export default function Inventory({
                           key={pm.id}
                           type="button"
                           onClick={() => setPaymentMethod(pm.id as any)}
-                          className={`flex items-center justify-center gap-1 py-1 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
-                            paymentMethod === pm.id
-                              ? 'border-[#14B8A6] bg-[#F0FDFA] dark:bg-teal-950/40 text-[#0F766E] dark:text-[#2DD4BF] font-bold'
-                              : 'border-[#E5E7EB] dark:border-[#1E293B] text-[#6B7280]'
-                          }`}
+                          className={`flex items-center justify-center gap-1 py-1 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${paymentMethod === pm.id
+                            ? 'border-[#14B8A6] bg-[#F0FDFA] dark:bg-teal-950/40 text-[#0F766E] dark:text-[#2DD4BF] font-bold'
+                            : 'border-[#E5E7EB] dark:border-[#1E293B] text-[#6B7280]'
+                            }`}
                         >
                           {pm.icon}
                           <span>{pm.label}</span>
@@ -1537,12 +1565,106 @@ export default function Inventory({
                 <Label className="text-sm font-medium text-[#374151] dark:text-gray-200">
                   {activeTab === 'pharmacy' ? 'Nombre del Medicamento *' : 'Nombre del Producto *'}
                 </Label>
-                <Input
-                  placeholder={activeTab === 'pharmacy' ? 'Ej. Amoxicilina 500mg, Paracetamol 1g...' : 'Ej. Guantes de látex (caja)...'}
-                  value={form.name}
-                  onChange={(e) => set('name', e.target.value)}
-                  className="rounded-xl h-11 border-[#D1D5DB] dark:border-[#1E293B] bg-white dark:bg-[#111827]"
-                />
+                <div className="relative">
+                  <Input
+                    autoComplete="off"
+                    spellCheck={false}
+                    placeholder={activeTab === 'pharmacy' ? 'Ej. Amoxicilina 500mg, Paracetamol 1g...' : 'Ej. Guantes de látex, Paracetamol 500mg...'}
+                    value={form.name}
+                    onFocus={() => setShowMedSuggestions(true)}
+                    onBlur={() => setTimeout(() => setShowMedSuggestions(false), 150)}
+                    onChange={(e) => {
+                      setShowMedSuggestions(true);
+                      set('name', e.target.value);
+                    }}
+                    className="rounded-xl h-11 border-[#D1D5DB] dark:border-[#1E293B] bg-white dark:bg-[#111827]"
+                  />
+
+                  {showMedSuggestions && matchedMedications.length > 0 && (
+                    <div className="absolute left-0 right-0 top-full mt-1.5 z-50 bg-white dark:bg-[#0F172A] border border-[#E5E7EB] dark:border-[#1E293B] rounded-xl shadow-xl overflow-hidden divide-y divide-[#F3F4F6] dark:divide-[#1E293B]">
+                      {matchedMedications.map((med) => (
+                        <button
+                          key={med.name}
+                          type="button"
+                          onMouseDown={(e) => {
+                            e.preventDefault();
+                            const pharmacyCat = categories.find((c) =>
+                              /medic|farmac|fármac|droga/i.test(c.name)
+                            ) ?? categories[0];
+                            setForm((f) => ({
+                              ...f,
+                              name: med.name,
+                              unit_of_measure: med.unit,
+                              therapeutic_use: med.therapeutic_use,
+                              category_id: f.category_id || (pharmacyCat ? pharmacyCat.id : ''),
+                            }));
+                            setShowMedSuggestions(false);
+                          }}
+                          className="w-full px-3.5 py-2.5 flex items-center justify-between gap-3 hover:bg-[#F8FAFC] dark:hover:bg-[#1E293B]/60 transition-colors text-left cursor-pointer"
+                        >
+                          <div className="flex items-center gap-3 min-w-0">
+                            <div className="w-9 h-9 rounded-lg bg-sky-50 dark:bg-sky-950/50 text-[#0284C7] dark:text-[#38BDF8] flex items-center justify-center shrink-0">
+                              <Pill className="w-4 h-4" />
+                            </div>
+                            <div className="min-w-0">
+                              <p className="text-sm font-semibold text-[#111827] dark:text-[#F8FAFC] truncate">
+                                {med.name}
+                              </p>
+                              <p className="text-xs text-[#6B7280] dark:text-[#94A3B8] truncate" title={med.therapeutic_use}>
+                                {med.therapeutic_use}
+                              </p>
+                            </div>
+                          </div>
+                          <span className="shrink-0 px-3 py-1 rounded-lg bg-sky-50 dark:bg-sky-950/50 text-[#0284C7] dark:text-[#38BDF8] text-xs font-semibold">
+                            Seleccionar
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div className="col-span-2 space-y-1.5">
+                <Label className="text-sm font-medium text-[#374151] dark:text-gray-200">
+                  Laboratorio (Opcional)
+                </Label>
+                <div className="relative">
+                  <Input
+                    autoComplete="off"
+                    spellCheck={false}
+                    placeholder="Ej. Genérico, IFA, Bagó, Terbol..."
+                    value={form.laboratory}
+                    onFocus={() => setShowLabSuggestions(true)}
+                    onBlur={() => setTimeout(() => setShowLabSuggestions(false), 150)}
+                    onChange={(e) => {
+                      setShowLabSuggestions(true);
+                      set('laboratory', e.target.value);
+                    }}
+                    className="rounded-xl h-11 border-[#D1D5DB] dark:border-[#1E293B] bg-white dark:bg-[#111827]"
+                  />
+                  {showLabSuggestions && matchedLaboratories.length > 0 && (
+                    <div className="absolute left-0 right-0 top-full mt-1.5 z-50 bg-white dark:bg-[#0F172A] border border-[#E5E7EB] dark:border-[#1E293B] rounded-xl shadow-xl overflow-hidden divide-y divide-[#F3F4F6] dark:divide-[#1E293B]">
+                      {matchedLaboratories.map((lab) => (
+                        <button
+                          key={lab}
+                          type="button"
+                          onMouseDown={(e) => {
+                            e.preventDefault();
+                            set('laboratory', lab);
+                            setShowLabSuggestions(false);
+                          }}
+                          className="w-full px-3.5 py-2.5 flex items-center justify-between gap-3 hover:bg-[#F8FAFC] dark:hover:bg-[#1E293B]/60 transition-colors text-left cursor-pointer"
+                        >
+                          <span className="text-sm font-medium text-[#111827] dark:text-[#F8FAFC] truncate">{lab}</span>
+                          <span className="shrink-0 px-2.5 py-0.5 rounded-lg bg-sky-50 dark:bg-sky-950/50 text-[#0284C7] dark:text-[#38BDF8] text-xs font-semibold">
+                            Seleccionar
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
               </div>
 
               <div className="col-span-2 sm:col-span-1 space-y-1.5">
@@ -1767,11 +1889,10 @@ export default function Inventory({
                   key={mt.value}
                   type="button"
                   onClick={() => setMov('movement_type', mt.value)}
-                  className={`flex flex-col items-center gap-1.5 p-3 rounded-xl border-2 transition-all cursor-pointer text-sm font-medium ${
-                    movementForm.movement_type === mt.value
-                      ? 'border-[#14B8A6] bg-[#F0FDFA] dark:bg-teal-950/40 text-[#0F766E] dark:text-[#2DD4BF]'
-                      : 'border-[#E5E7EB] dark:border-[#1E293B] text-[#6B7280] dark:text-[#94A3B8] hover:border-[#14B8A6]/40 hover:bg-[#F0FDFA]/50 dark:hover:bg-teal-950/20'
-                  }`}
+                  className={`flex flex-col items-center gap-1.5 p-3 rounded-xl border-2 transition-all cursor-pointer text-sm font-medium ${movementForm.movement_type === mt.value
+                    ? 'border-[#14B8A6] bg-[#F0FDFA] dark:bg-teal-950/40 text-[#0F766E] dark:text-[#2DD4BF]'
+                    : 'border-[#E5E7EB] dark:border-[#1E293B] text-[#6B7280] dark:text-[#94A3B8] hover:border-[#14B8A6]/40 hover:bg-[#F0FDFA]/50 dark:hover:bg-teal-950/20'
+                    }`}
                 >
                   {mt.icon}
                   <span className="text-xs leading-tight text-center">{mt.label}</span>

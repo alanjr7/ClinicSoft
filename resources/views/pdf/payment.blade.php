@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta http-equiv="Content-Type" content="text/html; charset=utf-8"/>
-<title>Recibo de Pago {{ strtoupper(substr($payment->id, 0, 8)) }}</title>
+<title>Comprobante REC-{{ strtoupper(substr($payment->id, 0, 8)) }}</title>
 <style>
   @page {
     size: letter portrait;
@@ -18,417 +18,428 @@
 
   body {
     font-family: 'DejaVu Sans', Arial, sans-serif;
-    font-size: 10px;
-    color: #1e293b;
+    font-size: 9px;
+    color: #000000;
     background: #ffffff;
-    line-height: 1.45;
-    padding: 40px 50px;
+    line-height: 1.4;
+    padding: 32px 40px;
   }
 
-  .container {
-    width: 100%;
-  }
+  .container { width: 100%; }
 
-  /* ─── Encabezado Principal ─── */
+  /* ─── Header ─── */
   .header-table {
     width: 100%;
     border-collapse: collapse;
-    border-bottom: 2.5px solid #167d72;
-    padding-bottom: 12px;
     margin-bottom: 14px;
   }
 
-  .clinic-col {
-    width: 58%;
+  .header-table td {
     vertical-align: top;
-  }
-
-  .doc-col {
-    width: 42%;
-    vertical-align: top;
-    text-align: right;
   }
 
   .clinic-title {
-    font-size: 18px;
+    font-size: 13px;
     font-weight: bold;
-    color: #167d72;
-    letter-spacing: 0.5px;
+    color: #000000;
     text-transform: uppercase;
-    margin-bottom: 3px;
+    letter-spacing: 0.3px;
+    margin-bottom: 2px;
   }
 
-  .clinic-subtitle {
-    font-size: 9px;
-    color: #718087;
+  .clinic-sub {
+    font-size: 8.5px;
     font-weight: bold;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-    margin-bottom: 4px;
+    color: #111111;
+    line-height: 1.45;
   }
 
-  .clinic-meta {
-    font-size: 9px;
-    color: #475569;
-    line-height: 1.4;
+  .header-right {
+    text-align: right;
+    font-size: 8.5px;
+    line-height: 1.55;
+  }
+
+  .header-right strong {
+    color: #000000;
+  }
+
+  /* ─── Center Document Title ─── */
+  .doc-center {
+    text-align: center;
+    margin: 10px 0 14px;
   }
 
   .doc-main-title {
     font-size: 20px;
     font-weight: bold;
-    color: #26363c;
-    letter-spacing: 0.8px;
+    color: #000000;
+    letter-spacing: 1.5px;
     text-transform: uppercase;
-    margin-bottom: 2px;
   }
 
-  .doc-folio {
-    font-size: 12px;
-    font-weight: bold;
-    color: #167d72;
-    margin-bottom: 4px;
-  }
-
-  .badge {
-    display: inline-block;
-    padding: 3px 10px;
-    border-radius: 4px;
+  .doc-subtitle {
     font-size: 8.5px;
-    font-weight: bold;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-    background: #ecfdf5;
-    color: #047857;
-    border: 1px solid #a7f3d0;
+    color: #333333;
+    margin-top: 2px;
   }
 
-  /* ─── Tarjeta de Datos ─── */
-  .info-card {
+  /* ─── Meta Info ─── */
+  .meta-table {
     width: 100%;
     border-collapse: collapse;
-    background: #f8fafc;
-    border: 1px solid #e2e8f0;
-    border-left: 4px solid #167d72;
-    border-radius: 4px;
-    margin-bottom: 14px;
+    margin-bottom: 8px;
+    font-size: 8.5px;
+    line-height: 1.55;
   }
 
-  .info-card td {
-    padding: 10px 12px;
+  .meta-table td {
     vertical-align: top;
   }
 
-  .card-label {
-    font-size: 7.5px;
-    font-weight: bold;
-    color: #64748b;
-    text-transform: uppercase;
-    letter-spacing: 0.6px;
-    margin-bottom: 2px;
-  }
-
-  .card-value {
-    font-size: 10px;
-    color: #0f172a;
-  }
-
-  .card-value-bold {
-    font-size: 11px;
-    color: #0f172a;
-    font-weight: bold;
-  }
-
-  /* ─── Tabla de Ítems ─── */
-  .section-heading {
-    font-size: 9px;
-    font-weight: bold;
-    color: #167d72;
-    text-transform: uppercase;
-    letter-spacing: 0.8px;
-    margin-bottom: 6px;
-    padding-bottom: 2px;
-    border-bottom: 1px solid #cbd5e1;
-  }
-
+  /* ─── Items Grid Table ─── */
   .items-table {
     width: 100%;
     border-collapse: collapse;
-    margin-bottom: 14px;
+    margin-bottom: 10px;
   }
 
   .items-table th {
-    background: #167d72;
-    color: #ffffff;
+    border: 1px solid #000000;
+    padding: 6px 6px;
     font-size: 8px;
     font-weight: bold;
     text-transform: uppercase;
-    letter-spacing: 0.6px;
-    padding: 7px 10px;
-    text-align: left;
+    text-align: center;
+    vertical-align: middle;
+    background: #ffffff;
+    color: #000000;
   }
-
-  .items-table th.right { text-align: right; }
 
   .items-table td {
-    padding: 8px 10px;
-    font-size: 9.5px;
-    border-bottom: 1px solid #e2e8f0;
-    color: #334155;
+    border: 1px solid #000000;
+    padding: 7px 6px;
+    font-size: 8.5px;
     vertical-align: middle;
+    color: #000000;
   }
 
-  .items-table td.right { text-align: right; }
+  .center { text-align: center; }
+  .right  { text-align: right; }
 
-  .items-table tr:nth-child(even) td {
-    background: #f8fafc;
+  .unit-sub {
+    display: block;
+    font-size: 6.5px;
+    color: #333333;
   }
 
-  .total-card {
+  /* ─── Totals & Literal Row ─── */
+  .summary-table {
     width: 100%;
     border-collapse: collapse;
-    background: #F0F9FF;
-    border: 1.5px solid #167d72;
-    border-radius: 4px;
     margin-bottom: 14px;
   }
 
-  .total-card td {
-    padding: 9px 14px;
+  .summary-table td {
+    vertical-align: top;
   }
 
-  .total-card .lbl {
+  .literal-text {
+    font-size: 8.5px;
+    font-weight: bold;
+    text-transform: uppercase;
+    padding-top: 4px;
+  }
+
+  .totals-inner {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  .totals-inner td {
+    padding: 2.5px 0;
+    font-size: 8.5px;
+  }
+
+  .totals-lbl {
+    text-align: right;
+    font-weight: bold;
+    padding-right: 14px;
+  }
+
+  .totals-val {
+    text-align: right;
+    width: 80px;
+  }
+
+  .totals-paid td {
+    padding-top: 5px;
     font-size: 11px;
     font-weight: bold;
-    color: #167d72;
-    text-transform: uppercase;
   }
 
-  .total-card .val {
-    font-size: 15px;
-    font-weight: bold;
-    color: #167d72;
-    text-align: right;
+  /* ─── Payment Method Footer ─── */
+  .divider {
+    border-top: 1px solid #000000;
+    margin: 10px 0 8px;
   }
 
-  /* ─── Observaciones ─── */
-  .notes-box {
-    background: #f8fafc;
-    border: 1px solid #e2e8f0;
-    border-left: 3px solid #167d72;
-    padding: 8px 10px;
-    font-size: 8.5px;
-    color: #334155;
-    border-radius: 3px;
-    margin-bottom: 14px;
-  }
-
-  .notes-box strong {
-    color: #167d72;
-    display: block;
-    margin-bottom: 2px;
-    text-transform: uppercase;
-    font-size: 7.5px;
-    letter-spacing: 0.5px;
-  }
-
-  /* ─── Firmas ─── */
-  .signatures-table {
+  .method-table {
     width: 100%;
     border-collapse: collapse;
-    margin-top: 20px;
-    margin-bottom: 12px;
+    margin-bottom: 18px;
+    font-size: 8.5px;
   }
 
-  .sig-col {
-    width: 45%;
+  .method-title {
+    font-weight: bold;
+    text-transform: uppercase;
+    margin-bottom: 3px;
+  }
+
+  .method-date {
+    font-size: 7.5px;
+    color: #555555;
+    margin-left: 6px;
+  }
+
+  .notes-line {
+    font-size: 8px;
+    color: #333333;
+    margin-top: 4px;
+  }
+
+  /* ─── Bottom Legal Footer ─── */
+  .legal-footer {
     text-align: center;
-    vertical-align: bottom;
-    padding: 0 10px;
+    margin-top: 14px;
+    line-height: 1.5;
   }
 
-  .sig-spacer {
-    width: 10%;
-  }
-
-  .sig-line {
-    border-top: 1px solid #7b898d;
-    margin-top: 36px;
-    margin-bottom: 4px;
-  }
-
-  .sig-title {
+  .legal-footer .strong-line {
     font-size: 8.5px;
     font-weight: bold;
-    color: #26363c;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
+    color: #000000;
   }
 
-  .sig-subtitle {
+  .legal-footer .sub-line {
     font-size: 7.5px;
-    color: #64748b;
-  }
-
-  /* ─── Pie de Página ─── */
-  .footer {
-    border-top: 1px solid #e2e8f0;
-    padding-top: 6px;
-    margin-top: 10px;
-    font-size: 7.5px;
-    color: #94a3b8;
-    text-align: center;
-    line-height: 1.4;
+    color: #444444;
   }
 </style>
 </head>
 <body>
+@php
+  $itemsSum    = (float) $payment->items->sum('amount');
+  $pdfSubtotal = (float) ($payment->subtotal > 0 ? $payment->subtotal : ($itemsSum > 0 ? $itemsSum : $payment->amount));
+  $pdfDiscount = (float) ($payment->discount_amount > 0 ? $payment->discount_amount : max(0, round($pdfSubtotal - (float) $payment->amount, 2)));
+  $pdfTotal    = (float) $payment->amount;
+  $currencySym  = 'Bs';
+  $currencyWord = 'BOLIVIANOS';
+
+  $patientName = $payment->patient
+      ? trim($payment->patient->first_name . ' ' . $payment->patient->last_name)
+      : ($payment->customer_name ?: 'Cliente Mostrador');
+  $patientCi   = $payment->patient?->national_id ?? $payment->customer_ci;
+
+  $cashierName = $payment->receiver
+      ? trim($payment->receiver->first_name . ' ' . $payment->receiver->last_name)
+      : 'Administrador';
+
+  $methodText = match($payment->payment_method) {
+      'cash'     => 'Efectivo',
+      'card'     => 'Tarjeta',
+      'transfer' => 'Transferencia / QR',
+      'check'    => 'Cheque',
+      default    => ucfirst($payment->payment_method ?? 'Efectivo'),
+  };
+
+  $payDate = \Carbon\Carbon::parse($payment->payment_date ?? $payment->created_at);
+  $createdAt = \Carbon\Carbon::parse($payment->created_at);
+  $receiptCode = 'PAGO-' . $payDate->format('Ymd') . '-' . strtoupper(substr(str_replace('-', '', $payment->id), 0, 4));
+
+  // Helper: number to Spanish words (0 - 999,999)
+  $numToWords = function (int $n) use (&$numToWords): string {
+      $units = ['', 'UN', 'DOS', 'TRES', 'CUATRO', 'CINCO', 'SEIS', 'SIETE', 'OCHO', 'NUEVE',
+                'DIEZ', 'ONCE', 'DOCE', 'TRECE', 'CATORCE', 'QUINCE', 'DIECISÉIS', 'DIECISIETE', 'DIECIOCHO', 'DIECINUEVE',
+                'VEINTE', 'VEINTIUNO', 'VEINTIDÓS', 'VEINTITRÉS', 'VEINTICUATRO', 'VEINTICINCO', 'VEINTISÉIS', 'VEINTISIETE', 'VEINTIOCHO', 'VEINTINUEVE'];
+      $tens  = ['', '', '', 'TREINTA', 'CUARENTA', 'CINCUENTA', 'SESENTA', 'SETENTA', 'OCHENTA', 'NOVENTA'];
+      $hundreds = ['', 'CIENTO', 'DOSCIENTOS', 'TRESCIENTOS', 'CUATROCIENTOS', 'QUINIENTOS', 'SEISCIENTOS', 'SETECIENTOS', 'OCHOCIENTOS', 'NOVECIENTOS'];
+
+      if ($n === 0) return 'CERO';
+      if ($n === 100) return 'CIEN';
+      if ($n < 30) return $units[$n];
+      if ($n < 100) {
+          $t = intdiv($n, 10);
+          $u = $n % 10;
+          return $tens[$t] . ($u > 0 ? ' Y ' . $units[$u] : '');
+      }
+      if ($n < 1000) {
+          $h = intdiv($n, 100);
+          $r = $n % 100;
+          return $hundreds[$h] . ($r > 0 ? ' ' . $numToWords($r) : '');
+      }
+      if ($n < 1000000) {
+          $th = intdiv($n, 1000);
+          $r  = $n % 1000;
+          $thStr = $th === 1 ? 'MIL' : $numToWords($th) . ' MIL';
+          return $thStr . ($r > 0 ? ' ' . $numToWords($r) : '');
+      }
+      return (string) $n;
+  };
+
+  $intPart  = (int) floor($pdfTotal);
+  $decPart  = str_pad((string) round(($pdfTotal - $intPart) * 100), 2, '0', STR_PAD_LEFT);
+  $literalTotal = $numToWords($intPart) . ' ' . $decPart . '/100 ' . $currencyWord;
+@endphp
+
 <div class="container">
 
   {{-- ── 1. ENCABEZADO ── --}}
   <table class="header-table">
     <tr>
-      <td class="clinic-col">
+      <td style="width: 66%;">
         <div class="clinic-title">{{ $tenant->name }}</div>
-        <div class="clinic-subtitle">Comprobante Oficial de Pago</div>
-        <div class="clinic-meta">
-          @if($tenant->address){{ $tenant->address }}@endif
-          @if($tenant->city), {{ $tenant->city }}@endif
-          @if($tenant->phone) · Tel: {{ $tenant->phone }}@endif
-          <br>
-          {{ $tenant->email ?? 'contacto@clinica.com' }}
+        <div class="clinic-sub">
+          @if($tenant->address){{ $tenant->address }}<br>@endif
+          @if($tenant->phone){{ $tenant->phone }}<br>@endif
+          @php
+            $countryLbl = in_array(strtoupper((string) ($tenant->country ?? '')), ['', 'MX', 'BO']) ? 'BOLIVIA' : strtoupper($tenant->country);
+          @endphp
+          {{ strtoupper(trim(($tenant->city ?? '') . ($tenant->city ? ' - ' : '') . $countryLbl)) }}
         </div>
       </td>
-      <td class="doc-col">
-        <div class="doc-main-title">Recibo de Pago</div>
-        <div class="doc-folio">REC-{{ strtoupper(substr($payment->id, 0, 8)) }}</div>
-        <span class="badge">Pagado</span>
+      <td style="width: 34%;" class="header-right">
+        <div><strong>RECIBO N°:</strong> {{ $receiptCode }}</div>
+        <div><strong>FECHA:</strong> {{ $payDate->format('d/m/Y') }}</div>
+        @if($tenant->email)
+          <div><strong>EMAIL:</strong> {{ $tenant->email }}</div>
+        @endif
       </td>
     </tr>
   </table>
 
-  {{-- ── 2. DATOS DEL PAGO Y PACIENTE ── --}}
-  <table class="info-card">
+  {{-- ── 2. TÍTULO CENTRAL ── --}}
+  <div class="doc-center">
+    <div class="doc-main-title">COMPROBANTE</div>
+    <div class="doc-subtitle">(Comprobante interno de pago — no válido como factura)</div>
+  </div>
+
+  {{-- ── 3. METADATOS ── --}}
+  <table class="meta-table">
     <tr>
-      <td style="width: 45%;">
-        <div class="card-label">Paciente</div>
-        <div class="card-value-bold">
-          @if($payment->patient)
-            {{ $payment->patient->first_name }} {{ $payment->patient->last_name }}
-          @else
-            Paciente General / Web
-          @endif
-        </div>
-        @if($payment->patient && $payment->patient->national_id)
-          <div style="font-size: 8.5px; color: #64748b; margin-top: 2px;">
-            CI / Documento: {{ $payment->patient->national_id }}
-          </div>
-        @endif
-        @if($payment->patient && $payment->patient->phone)
-          <div style="font-size: 8.5px; color: #64748b; margin-top: 1px;">
-            Tel: {{ $payment->patient->phone }}
-          </div>
-        @endif
-      </td>
-      <td style="width: 25%;">
-        <div class="card-label">Fecha de Pago</div>
-        <div class="card-value">
-          {{ \Carbon\Carbon::parse($payment->payment_date ?? $payment->created_at)->format('d/m/Y') }}
+      <td style="width: 58%;">
+        <div><strong>Página 1 de 1</strong></div>
+        <div><strong>Fecha:</strong> {{ $createdAt->format('d/m/Y h:i a') }}</div>
+        <div>
+          <strong>Paciente:</strong> {{ strtoupper($patientName) }}
+          @if($patientCi) · <strong>CI:</strong> {{ $patientCi }}@endif
         </div>
       </td>
-      <td style="width: 30%; text-align: right;">
-        <div class="card-label">Método de Pago</div>
-        <div class="card-value-bold" style="color: #167d72;">
-          @switch($payment->payment_method)
-            @case('cash') Efectivo @break
-            @case('card') Tarjeta @break
-            @case('transfer') QR / Transferencia @break
-            @case('check') Cheque @break
-            @default {{ ucfirst($payment->payment_method ?? 'Transferencia / QR') }}
-          @endswitch
-        </div>
+      <td style="width: 42%;">
+        <div>&nbsp;</div>
+        <div><strong>Atención:</strong> Servicios Clínicos</div>
+        <div><strong>Cajero:</strong> {{ $cashierName }}</div>
       </td>
     </tr>
   </table>
 
-  {{-- ── 3. DETALLE DE CONCEPTOS COBRADOS ── --}}
-  <div class="section-heading">Detalle de Procedimientos y Conceptos</div>
+  {{-- ── 4. TABLA DE ÍTEMS ── --}}
   <table class="items-table">
     <thead>
       <tr>
-        <th style="width: 46%;">Procedimiento / Concepto</th>
-        <th style="width: 14%; text-align: center;">Cantidad</th>
-        <th style="width: 20%;" class="right">P. Unitario (Bs.)</th>
-        <th style="width: 20%;" class="right">Subtotal (Bs.)</th>
+        <th style="width: 13%;">CÓDIGO<br>SERVICIO</th>
+        <th style="width: 9%;">CANTIDAD</th>
+        <th style="width: 13%;">UNIDAD DE<br>MEDIDA</th>
+        <th style="width: 33%;">DESCRIPCIÓN</th>
+        <th style="width: 11%;">PRECIO<br>UNITARIO</th>
+        <th style="width: 10%;">DESCUENTO</th>
+        <th style="width: 11%;">SUBTOTAL</th>
       </tr>
     </thead>
     <tbody>
-      @forelse($payment->items as $item)
-      @php
-        $qty = $item->quantity ?: 1;
-        $unitPrice = $item->unit_price > 0 ? $item->unit_price : ($item->amount / max($qty, 1));
-      @endphp
-      <tr>
-        <td><strong>{{ $item->description }}</strong></td>
-        <td style="text-align: center;">{{ (float)$qty == (int)$qty ? (int)$qty : number_format($qty, 2) }}</td>
-        <td class="right">Bs. {{ number_format($unitPrice, 2) }}</td>
-        <td class="right" style="font-weight: 600;">Bs. {{ number_format($item->amount, 2) }}</td>
-      </tr>
+      @forelse($payment->items as $idx => $item)
+        @php
+          $qty = $item->quantity ?: 1;
+          $unitPrice = $item->unit_price > 0 ? $item->unit_price : ($item->amount / max($qty, 1));
+          $code = str_pad((string) ($idx + 1), 6, '0', STR_PAD_LEFT);
+        @endphp
+        <tr>
+          <td class="center">{{ $code }}</td>
+          <td class="center">{{ (float)$qty == (int)$qty ? (int)$qty : number_format($qty, 2) }}</td>
+          <td class="center">UNIDAD<span class="unit-sub">(SERVICIOS)</span></td>
+          <td>{{ strtoupper($item->description) }}</td>
+          <td class="right">{{ number_format($unitPrice, 2) }}</td>
+          <td class="right">0.00</td>
+          <td class="right">{{ number_format($item->amount, 2) }}</td>
+        </tr>
       @empty
-      <tr>
-        <td>
-          <strong>
-            {{ $payment->notes ?: 'Pago por servicios médicos y de salud' }}
-          </strong>
-        </td>
-        <td style="text-align: center;">1</td>
-        <td class="right">Bs. {{ number_format($payment->amount, 2) }}</td>
-        <td class="right" style="font-weight: 600;">Bs. {{ number_format($payment->amount, 2) }}</td>
-      </tr>
+        <tr>
+          <td class="center">000001</td>
+          <td class="center">1</td>
+          <td class="center">UNIDAD<span class="unit-sub">(SERVICIOS)</span></td>
+          <td>{{ strtoupper($payment->notes ?: 'SERVICIOS MÉDICOS Y DE SALUD') }}</td>
+          <td class="right">{{ number_format($pdfSubtotal, 2) }}</td>
+          <td class="right">0.00</td>
+          <td class="right">{{ number_format($pdfSubtotal, 2) }}</td>
+        </tr>
       @endforelse
     </tbody>
   </table>
 
-  {{-- ── 4. TOTAL PAGADO ── --}}
-  <table class="total-card">
+  {{-- ── 5. LITERAL Y TOTALES ── --}}
+  <table class="summary-table">
     <tr>
-      <td class="lbl">Total Pagado:</td>
-      <td class="val">Bs. {{ number_format($payment->amount, 2) }}</td>
+      <td style="width: 58%; padding-right: 12px;">
+        <div class="literal-text">SON : {{ $literalTotal }}</div>
+        @if($payment->notes)
+          <div class="notes-line"><strong>Observaciones:</strong> {{ $payment->notes }}</div>
+        @endif
+      </td>
+      <td style="width: 42%;">
+        <table class="totals-inner">
+          <tr>
+            <td class="totals-lbl">SUB TOTAL {{ $currencySym }}:</td>
+            <td class="totals-val">{{ number_format($pdfSubtotal, 2) }}</td>
+          </tr>
+          <tr>
+            <td class="totals-lbl">DESCUENTO {{ $currencySym }}:</td>
+            <td class="totals-val">{{ number_format($pdfDiscount, 2) }}</td>
+          </tr>
+          <tr>
+            <td class="totals-lbl">TOTAL {{ $currencySym }}:</td>
+            <td class="totals-val">{{ number_format($pdfTotal, 2) }}</td>
+          </tr>
+          <tr class="totals-paid">
+            <td class="totals-lbl">MONTO PAGADO {{ $currencySym }}:</td>
+            <td class="totals-val">{{ number_format($pdfTotal, 2) }}</td>
+          </tr>
+        </table>
+      </td>
     </tr>
   </table>
 
-  @if($payment->notes)
-  <div class="notes-box">
-    <strong>Observaciones:</strong>
-    {{ $payment->notes }}
-  </div>
-  @endif
-
-  {{-- ── 5. FIRMAS ── --}}
-  <table class="signatures-table">
+  {{-- ── 6. FORMA DE PAGO ── --}}
+  <div class="divider"></div>
+  <table class="method-table">
     <tr>
-      <td class="sig-col">
-        <div class="sig-line"></div>
-        <div class="sig-title">Entregué Conforme</div>
-        <div class="sig-subtitle">
-          @if($payment->patient)
-            {{ $payment->patient->first_name }} {{ $payment->patient->last_name }}
-          @else
-            Firma del Paciente
-          @endif
+      <td style="width: 70%;">
+        <div class="method-title">FORMA DE PAGO</div>
+        <div>
+          {{ $methodText }}
+          <span class="method-date">{{ $createdAt->format('d/m/Y H:i') }}</span>
         </div>
       </td>
-      <td class="sig-spacer"></td>
-      <td class="sig-col">
-        <div class="sig-line"></div>
-        <div class="sig-title">Recibí Conforme / Caja</div>
-        <div class="sig-subtitle">Firma y Sello</div>
+      <td style="width: 30%; text-align: right; vertical-align: bottom; font-weight: bold;">
+        {{ $currencySym }} {{ number_format($pdfTotal, 2) }}
       </td>
     </tr>
   </table>
 
-  {{-- ── 6. PIE DE PÁGINA ── --}}
-  <div class="footer">
-    {{ $tenant->name }} · Recibo emitido el {{ now()->format('d/m/Y H:i') }} · Sistema ClinicSoft
+  {{-- ── 7. PIE LEGAL ── --}}
+  <div class="legal-footer">
+    <div class="strong-line">Este documento es un comprobante interno de pago.</div>
+    <div class="sub-line">No constituye factura ni documento fiscal válido. Gracias por su preferencia.</div>
   </div>
 
 </div>

@@ -1,0 +1,1 @@
+import{n as e}from"./app-DP1XxS2O.js";var t=e(`check`,[[`path`,{d:`M20 6 9 17l-5-5`,key:`1gmf2c`}]]);export{t};

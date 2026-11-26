@@ -48,4 +48,9 @@ class Budget extends Model
     {
         return $this->hasMany(BudgetItem::class);
     }
+
+    public function payments()
+    {
+        return $this->hasMany(Payment::class);
+    }
 }

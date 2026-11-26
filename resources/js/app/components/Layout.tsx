@@ -1,7 +1,7 @@
 import { Link, usePage, router } from '@inertiajs/react';
 import {
     LayoutDashboard, Users, Calendar, FileText, Scan,
-    FileSpreadsheet, CreditCard, Package, BarChart3, Settings, LogOut, BookOpen, Menu, X, Globe, Sparkles, Network, ArrowLeft, Stethoscope, Activity, PlayCircle, ClipboardList
+    FileSpreadsheet, CreditCard, Package, BarChart3, Settings, LogOut, BookOpen, Menu, X, Globe, Sparkles, Network, ArrowLeft, Stethoscope, Activity, PlayCircle, ClipboardList, Bot
 } from 'lucide-react';
 import { useAuth, type AppModule } from '../../hooks/useAuth';
 import { useState, useEffect } from 'react';
@@ -9,6 +9,7 @@ import { ThemeToggle } from '../../components/ThemeToggle';
 import { Toaster } from './ui/sonner';
 import { toast } from 'sonner';
 import { HelpTutorialAssistant } from './HelpTutorialAssistant';
+import { AiFloatingWidget } from './ai/AiFloatingWidget';
 
 interface MenuItem {
     icon: React.ElementType;
@@ -18,21 +19,23 @@ interface MenuItem {
 }
 
 const ALL_MENU_ITEMS: MenuItem[] = [
-    { icon: LayoutDashboard, label: 'Dashboard', path: '/' },
+    { icon: LayoutDashboard, label: 'Dashboard', path: '/', module: 'dashboard' },
     { icon: Users, label: 'Pacientes', path: '/patients', module: 'patients' },
     { icon: Calendar, label: 'Agenda y Citas', path: '/appointments', module: 'appointments' },
     { icon: Activity, label: 'Cirugías y Quirófano', path: '/surgeries', module: 'surgeries' },
     { icon: Stethoscope, label: 'Consultas Médicas', path: '/clinical-history', module: 'clinical' },
-    { icon: Scan, label: 'Estudios Diagnósticos', path: '/radiographs', module: 'clinical' },
-    { icon: FileSpreadsheet, label: 'Presupuestos', path: '/budgets', module: 'budgets' },
+    { icon: Scan, label: 'Estudios Diagnósticos', path: '/radiographs', module: 'radiographs' },
+    { icon: FileSpreadsheet, label: 'Presupuestos y CxC', path: '/budgets', module: 'budgets' },
     { icon: CreditCard, label: 'Pagos y Caja', path: '/payments', module: 'payments' },
+    { icon: Sparkles, label: 'Paquetes y Promos', path: '/packages', module: 'packages' },
     { icon: Package, label: 'Farmacia e Insumos', path: '/inventory', module: 'inventory' },
     { icon: BookOpen, label: 'Contabilidad', path: '/accounting', module: 'accounting' },
     { icon: BarChart3, label: 'Reportes', path: '/reports', module: 'reports' },
     { icon: ClipboardList, label: 'Bitácora', path: '/audit-logs', module: 'audit_log' },
-    { icon: Globe, label: 'Portal de Reservas', path: '/public-view', module: 'appointments' },
-    { icon: Settings, label: 'Configuración', path: '/settings' },
-    { icon: PlayCircle, label: 'Chat Guía', path: '/chat-guide' },
+    { icon: Globe, label: 'Portal de Reservas', path: '/public-view', module: 'public_view' },
+    { icon: Bot, label: 'Chat IA', path: '/ai-chat', module: 'ai_chat' },
+    { icon: Settings, label: 'Configuración', path: '/settings', module: 'settings' },
+    { icon: PlayCircle, label: 'Chat Guía', path: '/chat-guide', module: 'chat_guide' },
 ];
 
 export default function Layout({ children }: { children: React.ReactNode }) {
@@ -258,6 +261,9 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                     {children}
                 </div>
             </main>
+
+            {/* Asistente Clínico IA Flotante */}
+            {hasModule('ai_chat') && <AiFloatingWidget />}
 
             {/* Asistente Interactivo de Tutoriales & Guía en Video */}
             <HelpTutorialAssistant

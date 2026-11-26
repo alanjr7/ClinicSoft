@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { router, Link } from '@inertiajs/react';
-import { 
-    ArrowLeft, Plus, UserCheck, UserX, KeyRound, Eye, EyeOff, 
-    Pencil, Trash2, Copy, Check, Shield, Lock, AlertCircle 
+import {
+    ArrowLeft, Plus, UserCheck, UserX, KeyRound, Eye, EyeOff,
+    Pencil, Trash2, Copy, Check, Shield, Lock, AlertCircle, Sliders
 } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
@@ -11,6 +11,7 @@ import {
     Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription
 } from '../../components/ui/dialog';
 import SuperAdminLayout from '../../../components/SuperAdminLayout';
+import ClinicModulesDialog, { type ModuleDefinition } from '../../components/superadmin/ClinicModulesDialog';
 
 interface Tenant {
     id: string;
@@ -21,6 +22,8 @@ interface Tenant {
     status: string;
     plan_name: string | null;
     default_tax_rate: number;
+    ai_enabled?: boolean;
+    enabled_modules?: string[];
 }
 
 interface ClinicUser {
@@ -37,11 +40,13 @@ interface ClinicUser {
 interface Props {
     tenant: Tenant;
     users: ClinicUser[];
+    all_modules?: Record<string, ModuleDefinition>;
 }
 
 ClinicDetail.layout = (page: React.ReactNode) => <SuperAdminLayout>{page}</SuperAdminLayout>;
 
-export default function ClinicDetail({ tenant, users }: Props) {
+export default function ClinicDetail({ tenant, users, all_modules }: Props) {
+    const [showModulesModal, setShowModulesModal] = useState(false);
     // Modal states
     const [showAddUser, setShowAddUser] = useState(false);
     const [showEditUser, setShowEditUser] = useState(false);
@@ -62,10 +67,10 @@ export default function ClinicDetail({ tenant, users }: Props) {
     const [copiedId, setCopiedId] = useState<string | null>(null);
 
     const roleLabel: Record<string, string> = {
-        admin:   'Administrador',
-        owner:   'Propietario / Director',
+        admin: 'Administrador',
+        owner: 'Propietario / Director',
         dentist: 'Odontólogo / Dentista',
-        staff:   'Asistente / Staff',
+        staff: 'Asistente / Staff',
     };
 
     const togglePasswordVisibility = (userId: string) => {
@@ -90,9 +95,9 @@ export default function ClinicDetail({ tenant, users }: Props) {
         setIsSaving(true);
         setError(null);
         router.post(`/superadmin/clinics/${tenant.id}/users`, { ...form, role: form.role || 'admin' }, {
-            onSuccess: () => { 
-                setShowAddUser(false); 
-                setForm({ role: 'admin' }); 
+            onSuccess: () => {
+                setShowAddUser(false);
+                setForm({ role: 'admin' });
             },
             onError: (errs) => {
                 const msg = Object.values(errs)[0] as string;
@@ -107,10 +112,10 @@ export default function ClinicDetail({ tenant, users }: Props) {
         setSelectedUser(user);
         setForm({
             first_name: user.first_name,
-            last_name:  user.last_name,
-            email:      user.email,
-            role:       user.role,
-            is_active:  user.is_active,
+            last_name: user.last_name,
+            email: user.email,
+            role: user.role,
+            is_active: user.is_active,
         });
         setError(null);
         setShowEditUser(true);
@@ -206,22 +211,34 @@ export default function ClinicDetail({ tenant, users }: Props) {
                     </div>
                 </div>
 
-                <div className="flex items-center gap-3 self-start sm:self-auto">
-                    <span className={`px-3 py-1 rounded-xl text-xs font-semibold ${
-                        tenant.status === 'active' ? 'bg-emerald-100 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300' :
+                <div className="flex items-center gap-3 self-start sm:self-auto flex-wrap">
+                    <button
+                        type="button"
+                        onClick={() => setShowModulesModal(true)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-semibold cursor-pointer transition-colors shadow-xs bg-sky-50 text-[#0284C7] hover:bg-sky-100 border border-sky-200 dark:bg-sky-950/40 dark:text-[#38BDF8] dark:border-sky-800/40"
+                        title="Activar o desactivar módulos disponibles para esta clínica"
+                    >
+                        <Sliders className="w-3.5 h-3.5" />
+                        <span>Módulos ({tenant.enabled_modules?.length ?? 'Todos'})</span>
+                    </button>
+                    <span className={`px-3 py-1 rounded-xl text-xs font-semibold ${tenant.status === 'active' ? 'bg-emerald-100 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300' :
                         tenant.status === 'trial' ? 'bg-amber-100 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300' :
-                        'bg-red-100 dark:bg-red-950/40 text-red-600 dark:text-red-300'
-                    }`}>
+                            'bg-red-100 dark:bg-red-950/40 text-red-600 dark:text-red-300'
+                        }`}>
                         {{ active: 'Activa', trial: 'En prueba', suspended: 'Suspendida', cancelled: 'Cancelada' }[tenant.status] ?? tenant.status}
                     </span>
                 </div>
             </div>
 
             {/* Info cards */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 sm:gap-6 mb-6 sm:mb-8">
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 sm:gap-6 mb-6 sm:mb-8">
                 <InfoCard label="Plan contratado" value={tenant.plan_name ?? '—'} />
                 <InfoCard label="País" value={tenant.country ?? '—'} />
                 <InfoCard label="IVA configurado" value={`${((tenant.default_tax_rate ?? 0) * 100).toFixed(0)}%`} />
+                <InfoCard
+                    label="Módulos Habilitados"
+                    value={`${tenant.enabled_modules?.length ?? Object.keys(all_modules ?? {}).length} activos`}
+                />
             </div>
 
             {/* Users section */}
@@ -272,13 +289,12 @@ export default function ClinicDetail({ tenant, users }: Props) {
 
                                             {/* Role */}
                                             <td className="px-5 sm:px-6 py-4 whitespace-nowrap">
-                                                <span className={`px-2.5 py-1 rounded-lg text-xs font-semibold ${
-                                                    u.role === 'admin' || u.role === 'owner' 
-                                                        ? 'bg-sky-50 dark:bg-sky-950/40 text-[#0284C7] dark:text-[#38BDF8] border border-sky-200/50 dark:border-sky-900/50' 
-                                                        : u.role === 'dentist' 
-                                                        ? 'bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 border border-blue-200/50 dark:border-blue-900/50' 
+                                                <span className={`px-2.5 py-1 rounded-lg text-xs font-semibold ${u.role === 'admin' || u.role === 'owner'
+                                                    ? 'bg-sky-50 dark:bg-sky-950/40 text-[#0284C7] dark:text-[#38BDF8] border border-sky-200/50 dark:border-sky-900/50'
+                                                    : u.role === 'dentist'
+                                                        ? 'bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 border border-blue-200/50 dark:border-blue-900/50'
                                                         : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300'
-                                                }`}>
+                                                    }`}>
                                                     {roleLabel[u.role] ?? u.role}
                                                 </span>
                                             </td>
@@ -389,20 +405,20 @@ export default function ClinicDetail({ tenant, users }: Props) {
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div className="space-y-1.5">
                                 <Label className="text-xs font-semibold text-[#374151] dark:text-[#E2E8F0]">Nombre *</Label>
-                                <Input 
-                                    placeholder="Carlos" 
+                                <Input
+                                    placeholder="Carlos"
                                     value={form.first_name || ''}
                                     onChange={(e) => setForm((f) => ({ ...f, first_name: e.target.value }))}
-                                    className="bg-white dark:bg-[#111827] border-[#D1D5DB] dark:border-[#1E293B]" 
+                                    className="bg-white dark:bg-[#111827] border-[#D1D5DB] dark:border-[#1E293B]"
                                 />
                             </div>
                             <div className="space-y-1.5">
                                 <Label className="text-xs font-semibold text-[#374151] dark:text-[#E2E8F0]">Apellido *</Label>
-                                <Input 
-                                    placeholder="Martínez" 
+                                <Input
+                                    placeholder="Martínez"
                                     value={form.last_name || ''}
                                     onChange={(e) => setForm((f) => ({ ...f, last_name: e.target.value }))}
-                                    className="bg-white dark:bg-[#111827] border-[#D1D5DB] dark:border-[#1E293B]" 
+                                    className="bg-white dark:bg-[#111827] border-[#D1D5DB] dark:border-[#1E293B]"
                                 />
                             </div>
                         </div>
@@ -423,22 +439,22 @@ export default function ClinicDetail({ tenant, users }: Props) {
 
                         <div className="space-y-1.5">
                             <Label className="text-xs font-semibold text-[#374151] dark:text-[#E2E8F0]">Email de acceso *</Label>
-                            <Input 
-                                type="email" 
-                                placeholder="admin@clinica.com" 
+                            <Input
+                                type="email"
+                                placeholder="admin@clinica.com"
                                 value={form.email || ''}
                                 onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
-                                className="bg-white dark:bg-[#111827] border-[#D1D5DB] dark:border-[#1E293B]" 
+                                className="bg-white dark:bg-[#111827] border-[#D1D5DB] dark:border-[#1E293B]"
                             />
                         </div>
                         <div className="space-y-1.5">
                             <Label className="text-xs font-semibold text-[#374151] dark:text-[#E2E8F0]">Contraseña temporal *</Label>
-                            <Input 
-                                type="password" 
-                                placeholder="Mínimo 6 caracteres" 
+                            <Input
+                                type="password"
+                                placeholder="Mínimo 6 caracteres"
                                 value={form.password || ''}
                                 onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))}
-                                className="bg-white dark:bg-[#111827] border-[#D1D5DB] dark:border-[#1E293B]" 
+                                className="bg-white dark:bg-[#111827] border-[#D1D5DB] dark:border-[#1E293B]"
                             />
                         </div>
                     </div>
@@ -472,18 +488,18 @@ export default function ClinicDetail({ tenant, users }: Props) {
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div className="space-y-1.5">
                                 <Label className="text-xs font-semibold text-[#374151] dark:text-[#E2E8F0]">Nombre *</Label>
-                                <Input 
+                                <Input
                                     value={form.first_name || ''}
                                     onChange={(e) => setForm((f) => ({ ...f, first_name: e.target.value }))}
-                                    className="bg-white dark:bg-[#111827] border-[#D1D5DB] dark:border-[#1E293B]" 
+                                    className="bg-white dark:bg-[#111827] border-[#D1D5DB] dark:border-[#1E293B]"
                                 />
                             </div>
                             <div className="space-y-1.5">
                                 <Label className="text-xs font-semibold text-[#374151] dark:text-[#E2E8F0]">Apellido *</Label>
-                                <Input 
+                                <Input
                                     value={form.last_name || ''}
                                     onChange={(e) => setForm((f) => ({ ...f, last_name: e.target.value }))}
-                                    className="bg-white dark:bg-[#111827] border-[#D1D5DB] dark:border-[#1E293B]" 
+                                    className="bg-white dark:bg-[#111827] border-[#D1D5DB] dark:border-[#1E293B]"
                                 />
                             </div>
                         </div>
@@ -504,11 +520,11 @@ export default function ClinicDetail({ tenant, users }: Props) {
 
                         <div className="space-y-1.5">
                             <Label className="text-xs font-semibold text-[#374151] dark:text-[#E2E8F0]">Email *</Label>
-                            <Input 
-                                type="email" 
+                            <Input
+                                type="email"
                                 value={form.email || ''}
                                 onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
-                                className="bg-white dark:bg-[#111827] border-[#D1D5DB] dark:border-[#1E293B]" 
+                                className="bg-white dark:bg-[#111827] border-[#D1D5DB] dark:border-[#1E293B]"
                             />
                         </div>
 
@@ -557,12 +573,12 @@ export default function ClinicDetail({ tenant, users }: Props) {
                         )}
                         <div className="space-y-1.5">
                             <Label className="text-xs font-semibold text-[#374151] dark:text-[#E2E8F0]">Nueva contraseña *</Label>
-                            <Input 
+                            <Input
                                 type="text"
-                                placeholder="Ej. dental2026*" 
+                                placeholder="Ej. dental2026*"
                                 value={newPassword}
                                 onChange={(e) => setNewPassword(e.target.value)}
-                                className="bg-white dark:bg-[#111827] border-[#D1D5DB] dark:border-[#1E293B]" 
+                                className="bg-white dark:bg-[#111827] border-[#D1D5DB] dark:border-[#1E293B]"
                             />
                             <p className="text-[11px] text-[#6B7280] dark:text-[#94A3B8]">Mínimo 6 caracteres.</p>
                         </div>
@@ -603,6 +619,14 @@ export default function ClinicDetail({ tenant, users }: Props) {
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
+
+            {/* Modal de Módulos */}
+            <ClinicModulesDialog
+                isOpen={showModulesModal}
+                onClose={() => setShowModulesModal(false)}
+                tenant={tenant}
+                allModules={all_modules}
+            />
         </div>
     );
 }

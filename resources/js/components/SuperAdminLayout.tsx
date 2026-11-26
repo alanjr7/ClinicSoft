@@ -1,14 +1,15 @@
 import { Link, usePage } from '@inertiajs/react';
-import { Building2, LayoutDashboard, LogOut, Sparkles, Menu, X, Network } from 'lucide-react';
+import { Building2, LayoutDashboard, LogOut, Sparkles, Menu, X, Network, Coins } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { useAuth } from '../hooks/useAuth';
 import { ThemeToggle } from './ThemeToggle';
 
 const NAV_ITEMS = [
-    { icon: LayoutDashboard, label: 'Dashboard',  path: '/superadmin' },
-    { icon: Building2,       label: 'Clínicas',   path: '/superadmin/clinics' },
-    { icon: Network,         label: 'Áreas',      path: '/superadmin/areas' },
-    { icon: Sparkles,        label: 'Leads Demo', path: '/superadmin/demo-leads' },
+    { icon: LayoutDashboard, label: 'Dashboard',   path: '/superadmin' },
+    { icon: Coins,           label: 'Créditos IA', path: '/superadmin/credits' },
+    { icon: Building2,       label: 'Clínicas',    path: '/superadmin/clinics' },
+    { icon: Network,         label: 'Áreas',       path: '/superadmin/areas' },
+    { icon: Sparkles,        label: 'Leads Demo',  path: '/superadmin/demo-leads' },
 ];
 
 export default function SuperAdminLayout({ children }: { children: React.ReactNode }) {

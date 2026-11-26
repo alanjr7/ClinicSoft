@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { router, usePage } from '@inertiajs/react';
-import { DollarSign, CheckCircle, Clock, AlertCircle, Plus, Loader2, Trash2, Printer } from 'lucide-react';
+import { DollarSign, CheckCircle, Clock, AlertCircle, Plus, Loader2, Trash2, Printer, Wallet, TrendingUp, Calendar, ChevronLeft, ChevronRight, ChevronDown, Sparkles } from 'lucide-react';
 import Layout from '../components/Layout';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card';
 import { Badge } from '../components/ui/badge';
@@ -37,11 +37,39 @@ interface PaymentRecord {
   items?: PaymentItem[];
 }
 
+interface PackageItemOption {
+  id: string;
+  item_name: string;
+  quantity: number;
+  unit_price: number;
+}
+
+interface PackageOption {
+  id: string;
+  name: string;
+  regular_price: number;
+  package_price: number;
+  items: PackageItemOption[];
+}
+
 interface FormItem {
   description: string;
   quantity: number | string;
   unit_price: number | string;
   amount: number;
+  package_id?: string | null;
+  selectedPackageItemIds?: string[];
+}
+
+interface ApprovedBudgetOption {
+  id: string;
+  patient_id: string | null;
+  budget_number: string;
+  total: number;
+  amount_paid?: number;
+  balance_due?: number;
+  status: string;
+  items?: { id: string; description?: string | null; treatment?: { name: string } | null; quantity: number; unit_price: number; total: number }[];
 }
 
 interface Props {
@@ -49,6 +77,8 @@ interface Props {
   patients: PatientOption[];
   treatments?: TreatmentOption[];
   accounts: AccountOption[];
+  approvedBudgets?: ApprovedBudgetOption[];
+  packages?: PackageOption[];
   flash?: { success?: string; new_payment_id?: string; };
 }
 
@@ -63,7 +93,7 @@ function fmtDec(amount: number) {
 
 function fmtDate(iso: string | null) {
   if (!iso) return '—';
-  return new Date(iso).toLocaleDateString('es-MX', { day: '2-digit', month: 'short', year: 'numeric' });
+  return new Date(iso).toLocaleDateString('es-BO', { day: '2-digit', month: 'short', year: 'numeric' });
 }
 
 function initials(first: string, last: string) {
@@ -80,29 +110,38 @@ const METHOD_LABELS: Record<string, string> = {
 
 Payments.layout = (page: React.ReactNode) => <Layout>{page}</Layout>;
 
-export default function Payments({ payments, patients, treatments = [], accounts, flash }: Props) {
+export default function Payments({ payments, patients, treatments = [], accounts, approvedBudgets = [], packages = [], flash }: Props) {
   const [showModal, setShowModal] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [deleteConfirmPayment, setDeleteConfirmPayment] = useState<PaymentRecord | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [showPatientSuggestions, setShowPatientSuggestions] = useState(false);
+  const [activeItemIndex, setActiveItemIndex] = useState<number | null>(null);
+  const [openPackageDropdownIdx, setOpenPackageDropdownIdx] = useState<number | null>(null);
+  const [currentPage, setCurrentPage] = useState(1);
+  const PAGE_SIZE = 12;
 
   const [form, setForm] = useState<{
     patient_id: string;
+    budget_id: string;
     patient_name: string;
     patient_ci: string;
     payment_method: string;
     notes: string;
     account_id: string;
+    discount_amount: string;
     items: FormItem[];
   }>({
     patient_id: '',
+    budget_id: '',
     patient_name: '',
     patient_ci: '',
     payment_method: 'cash',
     notes: '',
     account_id: '',
+    discount_amount: '',
     items: [{ description: '', quantity: 1, unit_price: '', amount: 0 }]
   });
 
@@ -131,17 +170,40 @@ export default function Payments({ payments, patients, treatments = [], accounts
 
   const totalCollected = payments.reduce((s, p) => s + Number(p.amount), 0);
 
+  const nowDate = new Date();
+  const todayStr = `${nowDate.getFullYear()}-${String(nowDate.getMonth() + 1).padStart(2, '0')}-${String(nowDate.getDate()).padStart(2, '0')}`;
+  const currentMonthPrefix = `${nowDate.getFullYear()}-${String(nowDate.getMonth() + 1).padStart(2, '0')}`;
+
+  const todayPayments = payments.filter((p) => {
+    const raw = (p.payment_date || p.created_at || '').slice(0, 10);
+    return raw === todayStr;
+  });
+  const monthPayments = payments.filter((p) => {
+    const raw = (p.payment_date || p.created_at || '').slice(0, 7);
+    return raw === currentMonthPrefix;
+  });
+
+  const todayCollected = todayPayments.reduce((s, p) => s + Number(p.amount), 0);
+  const monthCollected = monthPayments.reduce((s, p) => s + Number(p.amount), 0);
+
+  // Pagination (max 12 rows per page)
+  const totalPages = Math.max(1, Math.ceil(payments.length / PAGE_SIZE));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginatedPayments = payments.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+
   // Cascading total calculation
-  const currentTotal = form.items.reduce((s, item) => {
+  const currentSubtotal = form.items.reduce((s, item) => {
     const qty = Number(item.quantity) || 0;
     const price = Number(item.unit_price) || 0;
     return s + (qty * price);
   }, 0);
+  const currentDiscount = Math.min(currentSubtotal, Math.max(0, parseInt(form.discount_amount || '0', 10) || 0));
+  const currentTotal = Math.max(0, Math.round((currentSubtotal - currentDiscount) * 100) / 100);
 
   const openModal = () => {
     setForm({
-      patient_id: '', patient_name: '', patient_ci: '',
-      payment_method: 'cash', notes: '', account_id: '',
+      patient_id: '', budget_id: '', patient_name: '', patient_ci: '',
+      payment_method: 'cash', notes: '', account_id: '', discount_amount: '',
       items: [{ description: '', quantity: 1, unit_price: '', amount: 0 }]
     });
     setSaveError(null);
@@ -149,17 +211,68 @@ export default function Payments({ payments, patients, treatments = [], accounts
   };
   const closeModal = () => { setShowModal(false); setSaveError(null); };
 
+  const patientApprovedBudgets = form.patient_id
+    ? approvedBudgets.filter((b) => b.patient_id === form.patient_id)
+    : [];
+
+  function handleSelectBudget(budgetId: string) {
+    if (!budgetId || budgetId === 'none') {
+      setForm(f => ({ ...f, budget_id: '' }));
+      return;
+    }
+    const selected = patientApprovedBudgets.find((b) => b.id === budgetId);
+    setForm(f => {
+      const hasFilledItems = f.items.some((i) => i.description.trim() !== '' && Number(i.unit_price) > 0);
+      let nextItems = f.items;
+      if (!hasFilledItems && selected && selected.items && selected.items.length > 0) {
+        nextItems = selected.items.map((it) => ({
+          description: it.description || it.treatment?.name || `Cotización ${selected.budget_number}`,
+          quantity: Number(it.quantity || 1),
+          unit_price: Number(it.unit_price || 0),
+          amount: Number(it.total || (Number(it.quantity || 1) * Number(it.unit_price || 0))),
+        }));
+      }
+      return { ...f, budget_id: budgetId, items: nextItems };
+    });
+  }
+
+  const matchedPatients = form.patient_name.trim().length > 0
+    ? patients.filter((p) => {
+        const full = `${p.first_name} ${p.last_name}`.toLowerCase();
+        const q = form.patient_name.trim().toLowerCase();
+        return full.includes(q) || (p.national_id && p.national_id.toLowerCase().includes(q));
+      }).slice(0, 3)
+    : [];
+
+  function handleSelectPatientSuggestion(p: PatientOption) {
+    setForm(f => ({
+      ...f,
+      patient_id: p.id,
+      patient_name: `${p.first_name} ${p.last_name}`.trim(),
+      patient_ci: p.national_id || '',
+      budget_id: p.id === f.patient_id ? f.budget_id : '',
+    }));
+    setShowPatientSuggestions(false);
+  }
+
   function handlePatientNameChange(val: string) {
+    setShowPatientSuggestions(true);
     let newCi = form.patient_ci;
     let newId = form.patient_id;
-    const found = patients.find(p => `${p.first_name} ${p.last_name}`.toLowerCase().includes(val.toLowerCase()) || p.first_name.toLowerCase().includes(val.toLowerCase()));
-    if (found && val.length > 2) {
-      newCi = found.national_id || '';
-      newId = found.id;
+    const exact = patients.find(p => `${p.first_name} ${p.last_name}`.trim().toLowerCase() === val.trim().toLowerCase());
+    if (exact) {
+      newCi = exact.national_id || '';
+      newId = exact.id;
     } else {
       newId = '';
     }
-    setForm(f => ({ ...f, patient_name: val, patient_ci: newCi, patient_id: newId }));
+    setForm(f => ({
+      ...f,
+      patient_name: val,
+      patient_ci: newCi,
+      patient_id: newId,
+      budget_id: newId === f.patient_id ? f.budget_id : '',
+    }));
   }
 
   function addItem() {
@@ -227,11 +340,16 @@ export default function Payments({ payments, patients, treatments = [], accounts
       };
     });
 
+    const linkedPackageId = form.items.find((i) => i.package_id)?.package_id || null;
+
     const payload = {
       ...form,
       patient_id: form.patient_id || null,
+      budget_id: form.budget_id || null,
+      package_id: linkedPackageId,
       account_id: form.account_id || null,
-      amount: formattedItems.reduce((s, i) => s + i.amount, 0),
+      discount_amount: currentDiscount,
+      amount: currentTotal,
       items: formattedItems,
     };
 
@@ -263,24 +381,61 @@ export default function Payments({ payments, patients, treatments = [], accounts
       </div>
 
       {/* Stats */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
         <Card className="rounded-2xl bg-white dark:bg-[#0F172A] border border-[#F3F4F6] dark:border-[#1E293B] shadow-sm hover:shadow-lg transition-shadow">
           <CardContent className="p-6">
-            <div className="w-12 h-12 rounded-xl bg-[#F0F9FF] dark:bg-[#0284C7]/10 flex items-center justify-center mb-4">
-              <CheckCircle className="w-6 h-6 text-[#0284C7] dark:text-[#38BDF8]" />
+            <div className="flex items-center justify-between mb-4">
+              <div className="w-11 h-11 rounded-xl bg-sky-50 dark:bg-sky-950/40 flex items-center justify-center">
+                <Wallet className="w-5 h-5 text-[#0284C7] dark:text-[#38BDF8]" />
+              </div>
+              <span className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-sky-50 dark:bg-sky-950/50 text-[#0284C7] dark:text-[#38BDF8]">
+                Hoy
+              </span>
             </div>
-            <p className="text-sm text-[#6B7280] dark:text-[#94A3B8] mb-1">Total Ingresos</p>
-            <p className="text-3xl font-bold text-[#111827] dark:text-[#F8FAFC]">{fmt(totalCollected)}</p>
+            <p className="text-sm text-[#6B7280] dark:text-[#94A3B8] mb-1">Ingresos Hoy</p>
+            <p className="text-3xl font-bold text-[#111827] dark:text-[#F8FAFC]">{fmt(todayCollected)}</p>
+            <p className="text-xs text-[#0284C7] dark:text-[#38BDF8] flex items-center gap-1.5 mt-2 font-medium">
+              <CheckCircle className="w-3.5 h-3.5" />
+              {todayPayments.length} {todayPayments.length === 1 ? 'cobro hoy' : 'cobros hoy'}
+            </p>
           </CardContent>
         </Card>
 
         <Card className="rounded-2xl bg-white dark:bg-[#0F172A] border border-[#F3F4F6] dark:border-[#1E293B] shadow-sm hover:shadow-lg transition-shadow">
           <CardContent className="p-6">
-            <div className="w-12 h-12 rounded-xl bg-[#FEF3C7] dark:bg-amber-950/40 flex items-center justify-center mb-4">
-              <Clock className="w-6 h-6 text-[#F59E0B] dark:text-amber-400" />
+            <div className="flex items-center justify-between mb-4">
+              <div className="w-11 h-11 rounded-xl bg-blue-50 dark:bg-blue-950/40 flex items-center justify-center">
+                <TrendingUp className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+              </div>
+              <span className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400">
+                Este Mes
+              </span>
             </div>
-            <p className="text-sm text-[#6B7280] dark:text-[#94A3B8] mb-1">Total de pagos registrados</p>
-            <p className="text-3xl font-bold text-[#111827] dark:text-[#F8FAFC]">{payments.length}</p>
+            <p className="text-sm text-[#6B7280] dark:text-[#94A3B8] mb-1">Ingresos Este Mes</p>
+            <p className="text-3xl font-bold text-[#111827] dark:text-[#F8FAFC]">{fmt(monthCollected)}</p>
+            <p className="text-xs text-[#6B7280] dark:text-[#94A3B8] flex items-center gap-1.5 mt-2">
+              <Calendar className="w-3.5 h-3.5" />
+              {monthPayments.length} {monthPayments.length === 1 ? 'cobro este mes' : 'cobros este mes'}
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card className="rounded-2xl bg-white dark:bg-[#0F172A] border border-[#F3F4F6] dark:border-[#1E293B] shadow-sm hover:shadow-lg transition-shadow">
+          <CardContent className="p-6">
+            <div className="flex items-center justify-between mb-4">
+              <div className="w-11 h-11 rounded-xl bg-[#FEF3C7] dark:bg-amber-950/40 flex items-center justify-center">
+                <Clock className="w-5 h-5 text-[#F59E0B] dark:text-amber-400" />
+              </div>
+              <span className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-[#FEF3C7] dark:bg-amber-950/50 text-[#D97706] dark:text-amber-400">
+                Totales
+              </span>
+            </div>
+            <p className="text-sm text-[#6B7280] dark:text-[#94A3B8] mb-1">Ingresos Totales</p>
+            <p className="text-3xl font-bold text-[#111827] dark:text-[#F8FAFC]">{fmt(totalCollected)}</p>
+            <p className="text-xs text-[#6B7280] dark:text-[#94A3B8] flex items-center gap-1.5 mt-2">
+              <Calendar className="w-3.5 h-3.5" />
+              {payments.length} {payments.length === 1 ? 'cobro histórico' : 'cobros históricos'}
+            </p>
           </CardContent>
         </Card>
       </div>
@@ -314,7 +469,7 @@ export default function Payments({ payments, patients, treatments = [], accounts
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {payments.map((payment) => {
+                  {paginatedPayments.map((payment) => {
                     const isWalkin = !payment.patient && Boolean(payment.customer_name);
                     const displayName = payment.patient
                       ? `${payment.patient.first_name} ${payment.patient.last_name}`.trim()
@@ -335,8 +490,8 @@ export default function Payments({ payments, patients, treatments = [], accounts
                         <TableCell>
                           <div className="flex items-center gap-3">
                             <div className={`w-9 h-9 rounded flex items-center justify-center flex-shrink-0 ${isWalkin
-                                ? 'bg-gradient-to-br from-emerald-600 to-teal-700 text-white'
-                                : 'bg-gradient-to-br from-[#0284C7] to-[#075985] text-white'
+                              ? 'bg-gradient-to-br from-emerald-600 to-teal-700 text-white'
+                              : 'bg-gradient-to-br from-[#0284C7] to-[#075985] text-white'
                               }`}>
                               <span className="text-xs font-medium">{initialsText}</span>
                             </div>
@@ -400,6 +555,36 @@ export default function Payments({ payments, patients, treatments = [], accounts
                   })}
                 </TableBody>
               </Table>
+              {totalPages > 1 && (
+                <div className="flex flex-col sm:flex-row items-center justify-between gap-3 px-6 py-4 border-t border-[#F3F4F6] dark:border-[#1E293B]">
+                  <p className="text-xs text-[#6B7280] dark:text-[#94A3B8]">
+                    Mostrando {(safePage - 1) * PAGE_SIZE + 1}–{Math.min(safePage * PAGE_SIZE, payments.length)} de {payments.length} pagos
+                  </p>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={safePage <= 1}
+                      onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                      className="h-8 px-3 rounded-lg text-xs gap-1 cursor-pointer"
+                    >
+                      <ChevronLeft className="w-3.5 h-3.5" /> Anterior
+                    </Button>
+                    <span className="text-xs font-medium text-[#111827] dark:text-[#F8FAFC] px-2">
+                      Página {safePage} de {totalPages}
+                    </span>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={safePage >= totalPages}
+                      onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                      className="h-8 px-3 rounded-lg text-xs gap-1 cursor-pointer"
+                    >
+                      Siguiente <ChevronRight className="w-3.5 h-3.5" />
+                    </Button>
+                  </div>
+                </div>
+              )}
             </div>
           )}
         </CardContent>
@@ -417,8 +602,16 @@ export default function Payments({ payments, patients, treatments = [], accounts
       {/* Register Payment Modal */}
       <Dialog open={showModal} onOpenChange={(open) => !open && closeModal()}>
         <DialogContent className="w-[95vw] sm:max-w-4xl rounded-2xl max-h-[90vh] overflow-y-auto bg-white dark:bg-[#0F172A] text-[#111827] dark:text-[#F8FAFC] border dark:border-[#1E293B]">
-          <DialogHeader>
+          <DialogHeader className="flex flex-row items-center justify-between gap-4 pr-6">
             <DialogTitle className="text-[#111827] dark:text-[#F8FAFC] text-xl font-bold">Registrar Pago</DialogTitle>
+            <div className="flex items-center gap-2.5">
+              <span className="text-xs font-medium text-[#6B7280] dark:text-[#94A3B8]">Fecha</span>
+              <Input
+                type="date"
+                defaultValue={new Date().toISOString().slice(0, 10)}
+                className="h-9 w-36 rounded-lg border-[#D1D5DB] dark:border-[#1E293B] bg-white dark:bg-[#111827] text-xs text-[#111827] dark:text-[#F8FAFC]"
+              />
+            </div>
           </DialogHeader>
 
           <form onSubmit={handleSubmit} className="space-y-6 py-2">
@@ -435,15 +628,52 @@ export default function Payments({ payments, patients, treatments = [], accounts
                 <div className="relative">
                   <Input
                     placeholder="Buscar o ingresar nuevo..."
+                    autoComplete="off"
+                    spellCheck={false}
                     value={form.patient_name}
+                    onFocus={() => setShowPatientSuggestions(true)}
+                    onBlur={() => setTimeout(() => setShowPatientSuggestions(false), 150)}
                     onChange={(e) => handlePatientNameChange(e.target.value)}
-                    className="rounded-xl h-11 border-[#D1D5DB] dark:border-[#1E293B] bg-white dark:bg-[#111827] text-[#111827] dark:text-[#F8FAFC]"
+                    className="rounded-xl h-11 pr-24 border-[#D1D5DB] dark:border-[#1E293B] bg-white dark:bg-[#111827] text-[#111827] dark:text-[#F8FAFC]"
                   />
                   {form.patient_name.length > 2 && !form.patient_id && (
                     <div className="absolute right-3 top-3 text-xs text-[#F59E0B] dark:text-amber-400 font-medium">Nuevo</div>
                   )}
                   {form.patient_id && (
                     <div className="absolute right-3 top-3 text-xs text-[#0284C7] dark:text-[#38BDF8] font-medium">Encontrado</div>
+                  )}
+
+                  {showPatientSuggestions && matchedPatients.length > 0 && !form.patient_id && (
+                    <div className="absolute left-0 right-0 top-full mt-1.5 z-50 bg-white dark:bg-[#0F172A] border border-[#E5E7EB] dark:border-[#1E293B] rounded-xl shadow-xl overflow-hidden divide-y divide-[#F3F4F6] dark:divide-[#1E293B] max-h-60 overflow-y-auto">
+                      {matchedPatients.map((p) => (
+                        <button
+                          key={p.id}
+                          type="button"
+                          onMouseDown={(e) => {
+                            e.preventDefault();
+                            handleSelectPatientSuggestion(p);
+                          }}
+                          className="w-full px-3.5 py-2.5 flex items-center justify-between gap-3 hover:bg-[#F8FAFC] dark:hover:bg-[#1E293B]/60 transition-colors text-left cursor-pointer"
+                        >
+                          <div className="flex items-center gap-3 min-w-0">
+                            <div className="w-9 h-9 rounded-lg bg-sky-50 dark:bg-sky-950/50 text-[#0284C7] dark:text-[#38BDF8] font-bold text-xs flex items-center justify-center shrink-0">
+                              {initials(p.first_name, p.last_name) || 'P'}
+                            </div>
+                            <div className="min-w-0">
+                              <p className="text-sm font-semibold text-[#111827] dark:text-[#F8FAFC] truncate">
+                                {`${p.first_name} ${p.last_name}`.trim()}
+                              </p>
+                              <p className="text-xs text-[#6B7280] dark:text-[#94A3B8] truncate">
+                                {p.national_id ? `CI: ${p.national_id}` : 'Sin carnet registrado'}
+                              </p>
+                            </div>
+                          </div>
+                          <span className="shrink-0 px-3 py-1 rounded-lg bg-sky-50 dark:bg-sky-950/50 text-[#0284C7] dark:text-[#38BDF8] text-xs font-semibold">
+                            Seleccionar
+                          </span>
+                        </button>
+                      ))}
+                    </div>
                   )}
                 </div>
               </div>
@@ -459,50 +689,90 @@ export default function Payments({ payments, patients, treatments = [], accounts
             </div>
 
             {/* Procedures / Items Section */}
-            <div className="space-y-3 p-4 rounded-2xl bg-gray-50/70 dark:bg-[#111827]/40 border border-gray-100 dark:border-[#1E293B]">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <div>
-                  <Label className="text-[#111827] dark:text-[#F8FAFC] font-semibold text-sm">
-                    Procedimientos / Motivos de cobro *
-                  </Label>
-                </div>
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <Label className="text-[#111827] dark:text-[#F8FAFC] font-medium text-sm">
+                  Procedimiento / Motivo de cobro *
+                </Label>
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
                   onClick={addItem}
-                  className="h-9 gap-1 text-[#0284C7] dark:text-[#38BDF8] border-[#0284C7]/40 dark:border-[#0284C7]/40 hover:bg-[#F0F9FF] dark:hover:bg-[#0284C7]/10 rounded-xl"
+                  className="h-8 gap-1 text-[#0284C7] dark:text-[#38BDF8] border-[#0284C7]/40 dark:border-[#0284C7]/40 hover:bg-[#F0F9FF] dark:hover:bg-[#0284C7]/10 rounded-lg text-xs"
                 >
-                  <Plus className="w-3.5 h-3.5" /> Agregar procedimiento
+                  <Plus className="w-3.5 h-3.5" /> Agregar ítem
                 </Button>
               </div>
 
               {/* Column Headers */}
-              <div className="hidden sm:grid sm:grid-cols-12 gap-2 text-xs font-semibold text-[#6B7280] dark:text-[#94A3B8] px-1 pt-2">
-                <div className="col-span-5">Procedimiento</div>
-                <div className="col-span-2 text-center">Cantidad</div>
-                <div className="col-span-2 text-right">Monto Unitario (Bs.)</div>
-                <div className="col-span-2 text-right">Subtotal (Bs.)</div>
-                <div className="col-span-1 text-center"></div>
+              <div className="hidden sm:grid sm:grid-cols-12 gap-2.5 text-xs font-medium text-[#6B7280] dark:text-[#94A3B8] pt-1">
+                <div className="col-span-5">Concepto / Descripción</div>
+                <div className="col-span-2 text-center">Cant.</div>
+                <div className="col-span-2 text-right">P. Unitario (Bs)</div>
+                <div className="col-span-3 text-right">Subtotal (Bs)</div>
               </div>
 
-              <div className="space-y-2.5">
+              <div className="space-y-2">
                 {form.items.map((item, index) => {
                   const lineSubtotal = (Number(item.quantity) || 0) * (Number(item.unit_price) || 0);
                   return (
-                    <div key={index} className="flex flex-col sm:grid sm:grid-cols-12 gap-2 items-center bg-white dark:bg-[#0F172A] p-2.5 sm:p-2 rounded-xl border border-gray-200/80 dark:border-[#1E293B] shadow-sm">
-                      <div className="w-full col-span-5">
-                        <label className="sm:hidden text-xs text-gray-500 font-medium mb-1 block">Procedimiento</label>
+                    <div key={index} className="flex flex-col sm:grid sm:grid-cols-12 gap-2.5 items-center">
+                      <div className="w-full sm:col-span-5 relative">
+                        <label className="sm:hidden text-xs text-gray-500 font-medium mb-1 block">Concepto / Descripción</label>
                         <Input
-                          list="clinic-treatments-list"
-                          placeholder="Ej. Consulta"
+                          autoComplete="off"
+                          spellCheck={false}
+                          placeholder="Ej. Consulta médica, Laboratorio, etc."
                           value={item.description}
-                          onChange={(e) => updateItem(index, 'description', e.target.value)}
-                          className="rounded-xl h-10 border-[#D1D5DB] dark:border-[#1E293B] bg-white dark:bg-[#111827] text-[#111827] dark:text-[#F8FAFC]"
+                          onFocus={() => setActiveItemIndex(index)}
+                          onBlur={() => setTimeout(() => setActiveItemIndex((curr) => (curr === index ? null : curr)), 150)}
+                          onChange={(e) => {
+                            setActiveItemIndex(index);
+                            updateItem(index, 'description', e.target.value);
+                          }}
+                          className="rounded-lg h-11 border-[#D1D5DB] dark:border-[#1E293B] bg-white dark:bg-[#111827] text-[#111827] dark:text-[#F8FAFC]"
                         />
+                        {activeItemIndex === index && item.description.trim().length > 0 && (() => {
+                          const q = item.description.trim().toLowerCase();
+                          const matches = treatments
+                            .filter((t) => t.name.toLowerCase().includes(q) && t.name.toLowerCase() !== q)
+                            .slice(0, 2);
+                          if (matches.length === 0) return null;
+                          return (
+                            <div className="absolute left-0 right-0 top-full mt-1 z-50 bg-white dark:bg-[#0F172A] border border-[#E5E7EB] dark:border-[#1E293B] rounded-xl shadow-lg overflow-hidden divide-y divide-[#F3F4F6] dark:divide-[#1E293B]">
+                              {matches.map((t) => (
+                                <button
+                                  key={t.id}
+                                  type="button"
+                                  onMouseDown={(e) => {
+                                    e.preventDefault();
+                                    setForm((f) => {
+                                      const next = [...f.items];
+                                      const qty = Number(next[index].quantity) || 1;
+                                      const price = Number(t.base_price) || 0;
+                                      next[index] = {
+                                        ...next[index],
+                                        description: t.name,
+                                        unit_price: price,
+                                        amount: Math.round(qty * price * 100) / 100,
+                                      };
+                                      return { ...f, items: next };
+                                    });
+                                    setActiveItemIndex(null);
+                                  }}
+                                  className="w-full px-3 py-2 flex items-center justify-between gap-2 text-left text-xs hover:bg-[#F8FAFC] dark:hover:bg-[#1E293B]/60 cursor-pointer"
+                                >
+                                  <span className="truncate font-medium text-[#111827] dark:text-[#F8FAFC]">{t.name}</span>
+                                  <span className="shrink-0 font-semibold text-[#0284C7] dark:text-[#38BDF8]">Bs {fmtDec(Number(t.base_price))}</span>
+                                </button>
+                              ))}
+                            </div>
+                          );
+                        })()}
                       </div>
-                      <div className="w-full col-span-2">
-                        <label className="sm:hidden text-xs text-gray-500 font-medium mb-1 block">Cantidad</label>
+                      <div className="w-full sm:col-span-2">
+                        <label className="sm:hidden text-xs text-gray-500 font-medium mb-1 block">Cant.</label>
                         <Input
                           type="number"
                           min="1"
@@ -510,11 +780,11 @@ export default function Payments({ payments, patients, treatments = [], accounts
                           placeholder="1"
                           value={item.quantity}
                           onChange={(e) => updateItem(index, 'quantity', e.target.value)}
-                          className="rounded-xl h-10 border-[#D1D5DB] dark:border-[#1E293B] bg-white dark:bg-[#111827] text-[#111827] dark:text-[#F8FAFC] text-center"
+                          className="rounded-lg h-11 border-[#D1D5DB] dark:border-[#1E293B] bg-white dark:bg-[#111827] text-[#111827] dark:text-[#F8FAFC] text-center"
                         />
                       </div>
-                      <div className="w-full col-span-2">
-                        <label className="sm:hidden text-xs text-gray-500 font-medium mb-1 block">Monto Unitario (Bs.)</label>
+                      <div className="w-full sm:col-span-2">
+                        <label className="sm:hidden text-xs text-gray-500 font-medium mb-1 block">P. Unitario (Bs)</label>
                         <Input
                           type="number"
                           min="0"
@@ -522,28 +792,23 @@ export default function Payments({ payments, patients, treatments = [], accounts
                           placeholder="0.00"
                           value={item.unit_price}
                           onChange={(e) => updateItem(index, 'unit_price', e.target.value)}
-                          className="rounded-xl h-10 border-[#D1D5DB] dark:border-[#1E293B] bg-white dark:bg-[#111827] text-[#111827] dark:text-[#F8FAFC] text-right"
+                          className="rounded-lg h-11 border-[#D1D5DB] dark:border-[#1E293B] bg-white dark:bg-[#111827] text-[#111827] dark:text-[#F8FAFC] text-right"
                         />
                       </div>
-                      <div className="w-full col-span-2">
-                        <label className="sm:hidden text-xs text-gray-500 font-medium mb-1 block">Subtotal</label>
-                        <div className="h-10 flex items-center justify-end px-3 rounded-xl bg-[#F8FAFC] dark:bg-[#111827] border border-[#E5E7EB] dark:border-[#1E293B] font-semibold text-xs text-[#0284C7] dark:text-[#38BDF8]">
-                          Bs {fmtDec(lineSubtotal)}
+                      <div className="w-full sm:col-span-3 flex items-center gap-1.5">
+                        <div className="flex-1 h-11 flex items-center justify-end px-3 rounded-lg bg-[#F8FAFC] dark:bg-[#111827] border border-[#E5E7EB] dark:border-[#1E293B] font-medium text-sm text-[#111827] dark:text-[#F8FAFC]">
+                          {fmtDec(lineSubtotal)}
                         </div>
-                      </div>
-                      <div className="w-full sm:w-auto col-span-1 flex justify-end sm:justify-center">
-                        {form.items.length > 1 ? (
+                        {form.items.length > 1 && (
                           <Button
                             type="button"
                             variant="ghost"
                             onClick={() => removeItem(index)}
-                            className="h-10 w-10 p-0 text-red-500 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-950/30 rounded-xl"
+                            className="h-10 w-10 p-0 text-red-500 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-950/30 rounded-lg shrink-0"
                             title="Eliminar ítem"
                           >
                             <Trash2 className="w-4 h-4" />
                           </Button>
-                        ) : (
-                          <div className="w-10" />
                         )}
                       </div>
                     </div>
@@ -552,69 +817,117 @@ export default function Payments({ payments, patients, treatments = [], accounts
               </div>
             </div>
 
-            {/* Total and Payment Method */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-[#F3F4F6] dark:border-[#1E293B]">
-              <div className="space-y-1.5">
-                <Label className="text-[#111827] dark:text-[#F8FAFC] text-sm font-medium">Monto Total</Label>
-                <div className="h-11 flex items-center justify-between px-4 rounded-xl bg-[#F0F9FF] dark:bg-[#0284C7]/10 border border-[#0284C7]/20 dark:border-[#0284C7]/30 font-bold text-lg text-[#0284C7] dark:text-[#38BDF8]">
-                  <span>Total a pagar:</span>
-                  <span>{fmt(currentTotal)}</span>
+            {/* Bottom 2-column section: Left (Notes, Budget, Method) | Right (Subtotal, Discount, Total + Actions) */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 pt-3 border-t border-[#F3F4F6] dark:border-[#1E293B] items-start">
+              {/* Left Column */}
+              <div className="space-y-4">
+                <div className="space-y-1.5">
+                  <Label className="text-[#111827] dark:text-[#F8FAFC] text-sm font-medium">Notas (opcional)</Label>
+                  <Input
+                    placeholder="Referencia, comentario..."
+                    value={form.notes}
+                    onChange={(e) => setForm(f => ({ ...f, notes: e.target.value }))}
+                    className="rounded-xl h-11 border-[#D1D5DB] dark:border-[#1E293B] bg-white dark:bg-[#111827] text-[#111827] dark:text-[#F8FAFC]"
+                  />
+                </div>
+
+                {patientApprovedBudgets.length > 0 && (
+                  <div className="space-y-1.5">
+                    <Label className="text-[#111827] dark:text-[#F8FAFC] text-sm font-medium">Vincular con presupuesto</Label>
+                    <Select value={form.budget_id || 'none'} onValueChange={handleSelectBudget}>
+                      <SelectTrigger className="rounded-xl h-11 border-[#D1D5DB] dark:border-[#1E293B] bg-white dark:bg-[#111827] text-[#111827] dark:text-[#F8FAFC]">
+                        <SelectValue placeholder="Sin asignar..." />
+                      </SelectTrigger>
+                      <SelectContent className="bg-white dark:bg-[#111827] border-[#D1D5DB] dark:border-[#1E293B] text-[#111827] dark:text-[#F8FAFC]">
+                        <SelectItem value="none">Sin asignar...</SelectItem>
+                        {patientApprovedBudgets.map((b) => {
+                          const bal = Math.max(0, Number(b.balance_due ?? (Number(b.total) - Number(b.amount_paid ?? 0))));
+                          return (
+                            <SelectItem key={b.id} value={b.id}>
+                              <span className="font-bold mr-2">{b.budget_number}</span>
+                              <span className="text-xs text-[#6B7280] dark:text-[#94A3B8] mr-2">Total {Number(b.total).toFixed(0)} Bs</span>
+                              <span className={`font-bold ${bal > 0 ? 'text-amber-500' : 'text-emerald-500'}`}>
+                                {bal > 0 ? `Debe ${bal.toFixed(0)} Bs` : 'Saldado'}
+                              </span>
+                            </SelectItem>
+                          );
+                        })}
+                      </SelectContent>
+                    </Select>
+                    {(() => {
+                      const sel = patientApprovedBudgets.find((b) => b.id === form.budget_id);
+                      if (!sel) return null;
+                      const paid = Number(sel.amount_paid ?? 0);
+                      const bal = Math.max(0, Number(sel.balance_due ?? (Number(sel.total) - paid)));
+                      return (
+                        <div className="mt-1.5 px-3 py-2 rounded-lg bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200/70 dark:border-amber-800/50 text-[11px] flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-[#6B7280] dark:text-[#94A3B8]">
+                            Total: <strong className="text-[#111827] dark:text-white">Bs {fmtDec(Number(sel.total))}</strong> · Pagado: <strong className="text-emerald-600 dark:text-emerald-400">Bs {fmtDec(paid)}</strong>
+                          </span>
+                          <span className="font-bold text-amber-600 dark:text-amber-400">
+                            Debe: Bs {fmtDec(bal)}
+                          </span>
+                        </div>
+                      );
+                    })()}
+                  </div>
+                )}
+
+                <div className="space-y-1.5">
+                  <Label className="text-[#111827] dark:text-[#F8FAFC] text-sm font-medium">Método de pago</Label>
+                  <Select value={form.payment_method} onValueChange={(v) => setForm(f => ({ ...f, payment_method: v }))}>
+                    <SelectTrigger className="rounded-xl h-11 border-[#D1D5DB] dark:border-[#1E293B] bg-white dark:bg-[#111827] text-[#111827] dark:text-[#F8FAFC]">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent className="bg-white dark:bg-[#111827] border-[#D1D5DB] dark:border-[#1E293B] text-[#111827] dark:text-[#F8FAFC]">
+                      {Object.entries(METHOD_LABELS).map(([val, label]) => (
+                        <SelectItem key={val} value={val}>{label}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
               </div>
-              <div className="space-y-1.5">
-                <Label className="text-[#111827] dark:text-[#F8FAFC] text-sm font-medium">Método de pago</Label>
-                <Select value={form.payment_method} onValueChange={(v) => setForm(f => ({ ...f, payment_method: v }))}>
-                  <SelectTrigger className="rounded-xl h-11 border-[#D1D5DB] dark:border-[#1E293B] bg-white dark:bg-[#111827] text-[#111827] dark:text-[#F8FAFC]">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent className="bg-white dark:bg-[#111827] border-[#D1D5DB] dark:border-[#1E293B] text-[#111827] dark:text-[#F8FAFC]">
-                    {Object.entries(METHOD_LABELS).map(([val, label]) => (
-                      <SelectItem key={val} value={val}>{label}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="space-y-1.5">
-                <Label className="text-[#111827] dark:text-[#F8FAFC] text-sm font-medium">Cuenta de destino (Caja / Banco)</Label>
-                <Select value={form.account_id} onValueChange={(v) => setForm(f => ({ ...f, account_id: v }))}>
-                  <SelectTrigger className="rounded-xl h-11 border-[#D1D5DB] dark:border-[#1E293B] bg-white dark:bg-[#111827] text-[#111827] dark:text-[#F8FAFC]">
-                    <SelectValue placeholder="Seleccionar Caja o Banco..." />
-                  </SelectTrigger>
-                  <SelectContent className="bg-white dark:bg-[#111827] border-[#D1D5DB] dark:border-[#1E293B] text-[#111827] dark:text-[#F8FAFC]">
-                    {accounts.map(acc => (
-                      <SelectItem key={acc.id} value={acc.id}>{acc.code} - {acc.name}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-1.5">
-                <Label className="text-[#111827] dark:text-[#F8FAFC] text-sm font-medium">Notas (opcional)</Label>
-                <Input
-                  placeholder="Referencia, comentario..."
-                  value={form.notes}
-                  onChange={(e) => setForm(f => ({ ...f, notes: e.target.value }))}
-                  className="rounded-xl h-11 border-[#D1D5DB] dark:border-[#1E293B] bg-white dark:bg-[#111827] text-[#111827] dark:text-[#F8FAFC]"
-                />
+              {/* Right Column: Totals Summary + Buttons */}
+              <div className="flex flex-col justify-between h-full space-y-4">
+                <div className="p-4 rounded-xl bg-sky-50/70 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800/60 space-y-3">
+                  <div className="flex items-center justify-between text-xs text-[#6B7280] dark:text-[#94A3B8]">
+                    <span className="font-semibold uppercase tracking-wider">Subtotal</span>
+                    <span className="font-bold text-base text-[#111827] dark:text-[#F8FAFC]">Bs. {fmtDec(currentSubtotal)}</span>
+                  </div>
+                  <div className="flex items-center justify-between gap-3 text-xs text-[#6B7280] dark:text-[#94A3B8]">
+                    <span className="font-semibold uppercase tracking-wider shrink-0">Descuento (Bs.)</span>
+                    <Input
+                      type="text"
+                      inputMode="numeric"
+                      placeholder="0"
+                      value={form.discount_amount}
+                      onChange={(e) => setForm(f => ({ ...f, discount_amount: e.target.value.replace(/\D/g, '') }))}
+                      className="h-9 w-32 text-right rounded-lg border-[#D1D5DB] dark:border-[#1E293B] bg-white dark:bg-[#0F172A] text-sm font-semibold"
+                    />
+                  </div>
+                  <div className="pt-3 border-t border-sky-200/80 dark:border-sky-800/60 flex items-center justify-between">
+                    <span className="text-xs font-bold uppercase tracking-wider text-sky-700 dark:text-sky-300">TOTAL</span>
+                    <span className="text-2xl font-extrabold text-sky-600 dark:text-sky-400">Bs. {fmtDec(currentTotal)}</span>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-end gap-2 pt-1">
+                  <Button type="button" variant="outline" onClick={closeModal} className="border-gray-200 dark:border-[#1E293B] text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-[#1E293B] rounded-xl cursor-pointer">
+                    Cancelar
+                  </Button>
+                  <Button
+                    type="submit"
+                    disabled={saving}
+                    className="bg-[#0284C7] hover:bg-[#075985] text-white rounded-xl shadow-md shadow-[#0284C7]/20 px-6 cursor-pointer"
+                  >
+                    {saving ? <><Loader2 className="w-4 h-4 animate-spin mr-2" />Guardando...</> : 'Guardar pago'}
+                  </Button>
+                </div>
               </div>
             </div>
 
           </form>
-
-          <DialogFooter className="gap-2">
-            <Button variant="outline" onClick={closeModal} className="border-gray-200 dark:border-[#1E293B] text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-[#1E293B] rounded-xl">
-              Cancelar
-            </Button>
-            <Button
-              disabled={saving}
-              className="bg-[#0284C7] hover:bg-[#075985] text-white rounded-xl shadow-md shadow-[#0284C7]/20 px-6"
-              onClick={handleSubmit as any}
-            >
-              {saving ? <><Loader2 className="w-4 h-4 animate-spin mr-2" />Guardando...</> : 'Guardar pago'}
-            </Button>
-          </DialogFooter>
         </DialogContent>
       </Dialog>
 

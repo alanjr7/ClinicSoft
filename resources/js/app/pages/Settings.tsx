@@ -18,7 +18,7 @@ import {
 } from '../components/ui/dialog';
 import Layout from '../components/Layout';
 
-type AppModule = 'patients' | 'appointments' | 'surgeries' | 'clinical' | 'budgets' | 'payments' | 'inventory' | 'reports' | 'accounting' | 'audit_log';
+type AppModule = 'patients' | 'appointments' | 'surgeries' | 'clinical' | 'budgets' | 'packages' | 'payments' | 'inventory' | 'reports' | 'accounting' | 'audit_log' | 'ai_chat';
 
 type ModulePermission = {
   module: AppModule;
@@ -59,16 +59,18 @@ interface Props {
 }
 
 const MODULE_LABELS: Record<AppModule, string> = {
-  patients:     'Pacientes',
+  patients: 'Pacientes',
   appointments: 'Agenda y Citas',
-  surgeries:    'Cirugías y Quirófano',
-  clinical:     'Consultas y Evoluciones Médicas',
-  budgets:      'Presupuestos',
-  payments:     'Finanzas y Pagos',
-  inventory:    'Farmacia e Insumos',
-  accounting:   'Contabilidad',
-  reports:      'Reportes',
-  audit_log:    'Bitácora de Accesos y Cambios',
+  surgeries: 'Cirugías y Quirófano',
+  clinical: 'Consultas y Evoluciones Médicas',
+  budgets: 'Presupuestos y CxC',
+  packages: 'Paquetes y Promos',
+  payments: 'Finanzas y Pagos',
+  inventory: 'Farmacia e Insumos',
+  accounting: 'Contabilidad',
+  reports: 'Reportes',
+  audit_log: 'Bitácora de Accesos y Cambios',
+  ai_chat: 'Chat IA y Asistente',
 };
 
 const ALL_MODULES = Object.keys(MODULE_LABELS) as AppModule[];
@@ -105,9 +107,9 @@ export default function Settings({ users, tenant }: Props) {
   // ── Profile Form State ──
   const [profileForm, setProfileForm] = useState({
     first_name: user?.first_name ?? '',
-    last_name:  user?.last_name ?? '',
-    email:      user?.email ?? '',
-    phone:      user?.phone ?? '',
+    last_name: user?.last_name ?? '',
+    email: user?.email ?? '',
+    phone: user?.phone ?? '',
   });
   const [savingProfile, setSavingProfile] = useState(false);
   const [profileSuccess, setProfileSuccess] = useState<string | null>(null);
@@ -117,20 +119,20 @@ export default function Settings({ users, tenant }: Props) {
     if (user) {
       setProfileForm({
         first_name: user.first_name ?? '',
-        last_name:  user.last_name ?? '',
-        email:      user.email ?? '',
-        phone:      user.phone ?? '',
+        last_name: user.last_name ?? '',
+        email: user.email ?? '',
+        phone: user.phone ?? '',
       });
     }
   }, [user]);
 
   // ── Clinic Form State ──
   const [clinicForm, setClinicForm] = useState({
-    name:     tenant?.name ?? user?.tenant_name ?? '',
-    email:    tenant?.email ?? '',
-    phone:    tenant?.phone ?? '',
-    address:  tenant?.address ?? '',
-    city:     tenant?.city ?? '',
+    name: tenant?.name ?? user?.tenant_name ?? '',
+    email: tenant?.email ?? '',
+    phone: tenant?.phone ?? '',
+    address: tenant?.address ?? '',
+    city: tenant?.city ?? '',
     currency: tenant?.currency ?? 'Bs.',
   });
   const [savingClinic, setSavingClinic] = useState(false);
@@ -140,11 +142,11 @@ export default function Settings({ users, tenant }: Props) {
   useEffect(() => {
     if (tenant) {
       setClinicForm({
-        name:     tenant.name ?? user?.tenant_name ?? '',
-        email:    tenant.email ?? '',
-        phone:    tenant.phone ?? '',
-        address:  tenant.address ?? '',
-        city:     tenant.city ?? '',
+        name: tenant.name ?? user?.tenant_name ?? '',
+        email: tenant.email ?? '',
+        phone: tenant.phone ?? '',
+        address: tenant.address ?? '',
+        city: tenant.city ?? '',
         currency: tenant.currency ?? 'Bs.',
       });
     }
@@ -296,10 +298,10 @@ export default function Settings({ users, tenant }: Props) {
     setEditingUser(u);
     setEditUserForm({
       first_name: u.first_name,
-      last_name:  u.last_name,
-      phone:      u.phone ?? '',
-      role:       u.role,
-      is_active:  u.is_active,
+      last_name: u.last_name,
+      phone: u.phone ?? '',
+      role: u.role,
+      is_active: u.is_active,
     });
     setEditUserError(null);
   };
@@ -385,8 +387,8 @@ export default function Settings({ users, tenant }: Props) {
   };
 
   const themeOptions: { value: Theme; title: string; desc: string; icon: React.ElementType }[] = [
-    { value: 'light',  title: 'Tema Claro',           desc: 'Ideal para ambientes con buena iluminación', icon: Sun },
-    { value: 'dark',   title: 'Tema Oscuro',          desc: 'Reduce la fatiga visual en entornos oscuros', icon: Moon },
+    { value: 'light', title: 'Tema Claro', desc: 'Ideal para ambientes con buena iluminación', icon: Sun },
+    { value: 'dark', title: 'Tema Oscuro', desc: 'Reduce la fatiga visual en entornos oscuros', icon: Moon },
     { value: 'system', title: 'Sistema (Automático)', desc: 'Se adapta a la preferencia de tu dispositivo', icon: Laptop },
   ];
 
@@ -404,11 +406,10 @@ export default function Settings({ users, tenant }: Props) {
       <div className="flex items-center gap-2 overflow-x-auto pb-2 mb-6 border-b border-[#E5E7EB] dark:border-[#1E293B]">
         <button
           onClick={() => setActiveTab('profile')}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium transition-colors whitespace-nowrap cursor-pointer ${
-            activeTab === 'profile'
-              ? 'bg-[#0284C7] text-white shadow-sm shadow-[#0284C7]/30'
-              : 'text-[#6B7280] dark:text-[#94A3B8] hover:bg-gray-100 dark:hover:bg-[#1E293B]'
-          }`}
+          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium transition-colors whitespace-nowrap cursor-pointer ${activeTab === 'profile'
+            ? 'bg-[#0284C7] text-white shadow-sm shadow-[#0284C7]/30'
+            : 'text-[#6B7280] dark:text-[#94A3B8] hover:bg-gray-100 dark:hover:bg-[#1E293B]'
+            }`}
         >
           <UserIcon className="w-4 h-4" /> Mi Perfil y Seguridad
         </button>
@@ -416,11 +417,10 @@ export default function Settings({ users, tenant }: Props) {
         {isClinicAdmin && (
           <button
             onClick={() => setActiveTab('team')}
-            className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium transition-colors whitespace-nowrap cursor-pointer ${
-              activeTab === 'team'
-                ? 'bg-[#0284C7] text-white shadow-sm shadow-[#0284C7]/30'
-                : 'text-[#6B7280] dark:text-[#94A3B8] hover:bg-gray-100 dark:hover:bg-[#1E293B]'
-            }`}
+            className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium transition-colors whitespace-nowrap cursor-pointer ${activeTab === 'team'
+              ? 'bg-[#0284C7] text-white shadow-sm shadow-[#0284C7]/30'
+              : 'text-[#6B7280] dark:text-[#94A3B8] hover:bg-gray-100 dark:hover:bg-[#1E293B]'
+              }`}
           >
             <Users className="w-4 h-4" /> Equipo de Trabajo ({users.length})
           </button>
@@ -428,28 +428,26 @@ export default function Settings({ users, tenant }: Props) {
 
         <button
           onClick={() => setActiveTab('clinic')}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium transition-colors whitespace-nowrap cursor-pointer ${
-            activeTab === 'clinic'
-              ? 'bg-[#0284C7] text-white shadow-sm shadow-[#0284C7]/30'
-              : 'text-[#6B7280] dark:text-[#94A3B8] hover:bg-gray-100 dark:hover:bg-[#1E293B]'
-          }`}
+          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium transition-colors whitespace-nowrap cursor-pointer ${activeTab === 'clinic'
+            ? 'bg-[#0284C7] text-white shadow-sm shadow-[#0284C7]/30'
+            : 'text-[#6B7280] dark:text-[#94A3B8] hover:bg-gray-100 dark:hover:bg-[#1E293B]'
+            }`}
         >
           <Building2 className="w-4 h-4" /> Clínica
         </button>
 
         <button
           onClick={() => setActiveTab('appearance')}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium transition-colors whitespace-nowrap cursor-pointer ${
-            activeTab === 'appearance'
-              ? 'bg-[#0284C7] text-white shadow-sm shadow-[#0284C7]/30'
-              : 'text-[#6B7280] dark:text-[#94A3B8] hover:bg-gray-100 dark:hover:bg-[#1E293B]'
-          }`}
+          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium transition-colors whitespace-nowrap cursor-pointer ${activeTab === 'appearance'
+            ? 'bg-[#0284C7] text-white shadow-sm shadow-[#0284C7]/30'
+            : 'text-[#6B7280] dark:text-[#94A3B8] hover:bg-gray-100 dark:hover:bg-[#1E293B]'
+            }`}
         >
           <Palette className="w-4 h-4" /> Apariencia y Tema
         </button>
       </div>
 
-     {activeTab === 'profile' && (
+      {activeTab === 'profile' && (
         <div className="space-y-8">
           {/* Datos Personales */}
           <Card className="rounded-2xl border border-[#E5E7EB] dark:border-[#1E293B] bg-white dark:bg-[#0F172A] shadow-sm">
@@ -587,7 +585,7 @@ export default function Settings({ users, tenant }: Props) {
                         onChange={(e) => setPasswordForm(f => ({ ...f, password: e.target.value }))}
                         className="rounded-xl h-11 pr-10 border-[#D1D5DB] dark:border-[#1E293B] bg-white dark:bg-[#111827]"
                       />
-                      
+
                       <button
                         type="button"
                         onClick={() => setShowNewPw(!showNewPw)}
@@ -751,11 +749,10 @@ export default function Settings({ users, tenant }: Props) {
                               {!isSelf && (
                                 <button
                                   onClick={() => handleToggleActive(u)}
-                                  className={`p-2 rounded-xl transition-colors cursor-pointer ${
-                                    u.is_active
-                                      ? 'bg-red-50 dark:bg-red-950/40 text-red-500 hover:bg-red-100'
-                                      : 'bg-green-50 dark:bg-green-950/40 text-green-600 hover:bg-green-100'
-                                  }`}
+                                  className={`p-2 rounded-xl transition-colors cursor-pointer ${u.is_active
+                                    ? 'bg-red-50 dark:bg-red-950/40 text-red-500 hover:bg-red-100'
+                                    : 'bg-green-50 dark:bg-green-950/40 text-green-600 hover:bg-green-100'
+                                    }`}
                                   title={u.is_active ? 'Desactivar usuario' : 'Activar usuario'}
                                 >
                                   <Trash2 className="w-4 h-4" />
@@ -823,7 +820,7 @@ export default function Settings({ users, tenant }: Props) {
                       <Input
                         value={clinicForm.name}
                         onChange={(e) => setClinicForm(f => ({ ...f, name: e.target.value }))}
-                        placeholder="Ej. Clínica Dental Sonrisas"
+                        placeholder="Ej. Clínica Médica Central"
                         className="rounded-xl h-11 border-[#D1D5DB] dark:border-[#1E293B] bg-white dark:bg-[#111827] text-base font-semibold"
                       />
                     </div>
@@ -836,7 +833,7 @@ export default function Settings({ users, tenant }: Props) {
                         type="email"
                         value={clinicForm.email}
                         onChange={(e) => setClinicForm(f => ({ ...f, email: e.target.value }))}
-                        placeholder="contacto@clinicadental.com"
+                        placeholder="contacto@clinicamedica.com"
                         className="rounded-xl h-11 border-[#D1D5DB] dark:border-[#1E293B] bg-white dark:bg-[#111827]"
                       />
                     </div>
@@ -860,7 +857,7 @@ export default function Settings({ users, tenant }: Props) {
                       <Input
                         value={clinicForm.address}
                         onChange={(e) => setClinicForm(f => ({ ...f, address: e.target.value }))}
-                        placeholder="Ej. Av. Principal #123, Edificio Dental 2do Piso"
+                        placeholder="Ej. Av. Principal #123, Edificio Médico 2do Piso"
                         className="rounded-xl h-11 border-[#D1D5DB] dark:border-[#1E293B] bg-white dark:bg-[#111827]"
                       />
                     </div>
@@ -960,11 +957,10 @@ export default function Settings({ users, tenant }: Props) {
                   key={value}
                   type="button"
                   onClick={() => setTheme(value)}
-                  className={`relative flex flex-col items-start p-5 rounded-2xl border text-left transition-all duration-200 cursor-pointer ${
-                    isSelected
-                      ? 'border-[#0284C7] bg-[#F0F9FF]/50 dark:bg-[#0284C7]/10 ring-2 ring-[#0284C7]/20'
-                      : 'border-[#E5E7EB] dark:border-[#1E293B] hover:border-gray-300 dark:hover:border-gray-700 bg-white dark:bg-[#111827]'
-                  }`}
+                  className={`relative flex flex-col items-start p-5 rounded-2xl border text-left transition-all duration-200 cursor-pointer ${isSelected
+                    ? 'border-[#0284C7] bg-[#F0F9FF]/50 dark:bg-[#0284C7]/10 ring-2 ring-[#0284C7]/20'
+                    : 'border-[#E5E7EB] dark:border-[#1E293B] hover:border-gray-300 dark:hover:border-gray-700 bg-white dark:bg-[#111827]'
+                    }`}
                 >
                   <div className="flex items-center justify-between w-full mb-3">
                     <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${isSelected ? 'bg-[#0284C7] text-white' : 'bg-gray-100 dark:bg-[#1E293B] text-gray-600 dark:text-gray-400'}`}>
