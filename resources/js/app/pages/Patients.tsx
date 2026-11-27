@@ -18,6 +18,7 @@ import {
   FileText,
   Loader2,
   Key,
+  Pencil,
 } from "lucide-react";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
@@ -66,6 +67,11 @@ interface PatientListItem {
   blood_type: string | null;
   phone: string | null;
   email: string | null;
+  address?: string | null;
+  city?: string | null;
+  state?: string | null;
+  zip_code?: string | null;
+  notes?: string | null;
   is_active: boolean;
   created_at: string;
   user?: { id: string; email: string; is_active: boolean } | null;
@@ -106,6 +112,7 @@ type Section = "personal" | "medical" | "contacts";
 export default function Patients({ patients, filters }: Props) {
   const [searchTerm, setSearchTerm] = useState(filters?.search ?? "");
   const [showModal, setShowModal] = useState(false);
+  const [editingPatient, setEditingPatient] = useState<PatientListItem | null>(null);
   const [activeSection, setActiveSection] = useState<Section>("personal");
   const [form, setForm] = useState<PatientCreateInput>(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
@@ -175,6 +182,29 @@ export default function Patients({ patients, filters }: Props) {
     router.get('/patients', { search: value }, { preserveState: true, replace: true });
   }
 
+  function handleOpenEdit(patient: PatientListItem) {
+    setEditingPatient(patient);
+    setForm({
+      ...EMPTY_FORM,
+      first_name: patient.first_name ?? "",
+      last_name: patient.last_name ?? "",
+      national_id: patient.national_id ?? null,
+      date_of_birth: patient.date_of_birth ? String(patient.date_of_birth).slice(0, 10) : null,
+      gender: (patient.gender as any) ?? null,
+      blood_type: patient.blood_type ?? null,
+      phone: patient.phone ?? null,
+      email: patient.email ?? null,
+      address: patient.address ?? null,
+      city: patient.city ?? null,
+      state: patient.state ?? null,
+      zip_code: patient.zip_code ?? null,
+      notes: patient.notes ?? null,
+    });
+    setSaveError(null);
+    setActiveSection("personal");
+    setShowModal(true);
+  }
+
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
     setSaving(true);
@@ -187,22 +217,31 @@ export default function Patients({ patients, filters }: Props) {
         (ec) => ec.name.trim() && ec.phone.trim()
       ),
     };
-    router.post('/patients', payload, {
+
+    const options = {
       onSuccess: () => {
         setShowModal(false);
+        setEditingPatient(null);
         setForm(EMPTY_FORM);
         setActiveSection("personal");
       },
-      onError: (errors) => {
+      onError: (errors: Record<string, string>) => {
         const first = Object.values(errors)[0];
         setSaveError(typeof first === 'string' ? first : "Ocurrió un error al guardar el paciente. Verifica los datos.");
       },
       onFinish: () => setSaving(false),
-    });
+    };
+
+    if (editingPatient) {
+      router.put(`/patients/${editingPatient.id}`, payload as any, options);
+    } else {
+      router.post('/patients', payload as any, options);
+    }
   }
 
   function handleCloseModal() {
     setShowModal(false);
+    setEditingPatient(null);
     setForm(EMPTY_FORM);
     setSaveError(null);
     setActiveSection("personal");
@@ -434,6 +473,15 @@ export default function Patients({ patients, filters }: Props) {
                       <Button
                         variant="ghost"
                         size="sm"
+                        className="text-amber-600 dark:text-amber-400 hover:text-amber-700 hover:bg-amber-50 dark:hover:bg-amber-950/30 rounded-lg cursor-pointer p-2 h-auto"
+                        onClick={() => handleOpenEdit(patient)}
+                        title="Editar paciente"
+                      >
+                        <Pencil className="w-4 h-4" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
                         className="text-red-500 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-950/30 rounded-lg cursor-pointer p-2 h-auto"
                         onClick={() => setPatientToDelete(patient)}
                         title="Eliminar paciente"
@@ -469,7 +517,9 @@ export default function Patients({ patients, filters }: Props) {
                 <User className="w-4 h-4 sm:w-5 sm:h-5 text-white" />
               </div>
               <div>
-                <DialogTitle className="text-lg sm:text-xl font-bold sm:font-semibold text-[#111827] dark:text-[#F8FAFC]">Registrar Nuevo Paciente</DialogTitle>
+                <DialogTitle className="text-lg sm:text-xl font-bold sm:font-semibold text-[#111827] dark:text-[#F8FAFC]">
+                  {editingPatient ? "Editar Datos del Paciente" : "Registrar Nuevo Paciente"}
+                </DialogTitle>
                 <p className="text-xs sm:text-sm text-[#6B7280] dark:text-[#94A3B8] mt-0.5">
                   Completa la información del paciente. Solo nombre y apellido son obligatorios.
                 </p>

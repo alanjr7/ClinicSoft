@@ -881,6 +881,7 @@ export default function Inventory({
                       <TableHead className="text-xs font-semibold text-center">Stock Actual</TableHead>
                       <TableHead className="text-xs font-semibold text-center">Stock Mínimo</TableHead>
                       <TableHead className="text-xs font-semibold">Unidad</TableHead>
+                      <TableHead className="text-xs font-semibold text-right">Precio</TableHead>
                       <TableHead className="text-xs font-semibold">Estado</TableHead>
                       <TableHead className="text-xs font-semibold text-center">Acciones</TableHead>
                     </TableRow>
@@ -888,7 +889,7 @@ export default function Inventory({
                   <TableBody>
                     {filtered.length === 0 ? (
                       <TableRow>
-                        <TableCell colSpan={7} className="text-center py-8 text-xs text-[#9CA3AF]">
+                        <TableCell colSpan={8} className="text-center py-8 text-xs text-[#9CA3AF]">
                           No hay resultados para "{search}"
                         </TableCell>
                       </TableRow>
@@ -925,6 +926,9 @@ export default function Inventory({
                               {item.min_stock_level}
                             </TableCell>
                             <TableCell className="text-xs text-[#6B7280] dark:text-[#94A3B8]">{item.unit}</TableCell>
+                            <TableCell className="text-right text-xs font-semibold text-[#111827] dark:text-[#F8FAFC] whitespace-nowrap">
+                              Bs {Number(item.unit_cost || 0).toFixed(2)}
+                            </TableCell>
                             <TableCell>
                               <Badge className={`border-0 text-[11px] ${cfg.className}`}>{cfg.label}</Badge>
                             </TableCell>

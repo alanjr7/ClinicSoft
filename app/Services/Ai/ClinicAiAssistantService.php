@@ -126,7 +126,7 @@ class ClinicAiAssistantService
             ->with('category:id,name')
             ->orderBy('name')
             ->take(150)
-            ->get(['id', 'category_id', 'name', 'laboratory', 'therapeutic_use', 'current_stock', 'min_stock_level', 'unit', 'unit_cost']);
+            ->get();
 
         $lowStockItems = $inventoryItems
             ->filter(fn ($item) => (float) $item->current_stock <= (float) $item->min_stock_level)
