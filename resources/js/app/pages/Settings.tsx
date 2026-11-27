@@ -87,6 +87,7 @@ Settings.layout = (page: React.ReactNode) => <Layout>{page}</Layout>;
 export default function Settings({ users, tenant }: Props) {
   const { user } = useAuth();
   const { theme, setTheme } = useTheme();
+  const activeUsers = users.filter((u) => u.is_active);
 
   const [activeTab, setActiveTab] = useState<'profile' | 'team' | 'appearance' | 'clinic'>('profile');
 
@@ -422,7 +423,7 @@ export default function Settings({ users, tenant }: Props) {
               : 'text-[#6B7280] dark:text-[#94A3B8] hover:bg-gray-100 dark:hover:bg-[#1E293B]'
               }`}
           >
-            <Users className="w-4 h-4" /> Equipo de Trabajo ({users.length})
+            <Users className="w-4 h-4" /> Equipo de Trabajo ({activeUsers.length})
           </button>
         )}
 
@@ -652,13 +653,13 @@ export default function Settings({ users, tenant }: Props) {
 
             <CardContent className="p-0">
               <div className="divide-y divide-[#F3F4F6] dark:divide-[#1E293B]">
-                {users.length === 0 ? (
+                {activeUsers.length === 0 ? (
                   <div className="px-6 py-12 text-center">
                     <Users className="w-12 h-12 text-[#D1D5DB] dark:text-gray-600 mx-auto mb-2" />
                     <p className="text-[#6B7280] dark:text-[#94A3B8] text-sm">Aún no has agregado miembros a la clínica</p>
                   </div>
                 ) : (
-                  users.map((u) => {
+                  activeUsers.map((u) => {
                     const isSelf = u.id === user?.id;
                     const isVisible = visiblePasswords[u.id] ?? false;
                     const hasPassword = Boolean(u.plain_password);
